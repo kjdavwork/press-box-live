@@ -1,0 +1,8 @@
+/* app-down.html's styles (own file since V4: the front page's CSP allows no inline styles). */
+:root { --bg: #f2f3f6; --surface: #fff; --ink: #141821; --muted: #5d6472; --line: #dde1e8; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0c0f15; --surface: #151a23; --ink: #e7eaf0; --muted: #949cab; --line: #29303d; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Archivo", "Segoe UI", system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; padding: 16px; box-sizing: border-box; }
+main { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; max-width: 460px; display: grid; gap: 10px; }
+h1 { margin: 0; font-size: 22px; text-transform: uppercase; letter-spacing: .02em; }
+p { margin: 0; color: var(--muted); line-height: 1.5; }
+a { color: var(--ink); font-weight: 700; }

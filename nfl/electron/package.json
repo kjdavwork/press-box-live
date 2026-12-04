@@ -1,0 +1,44 @@
+{
+  "name": "gridiron-live-desktop",
+  "private": true,
+  "version": "26.0.0",
+  "main": "main.js",
+  "scripts": {
+    "prebuild": "bash build.sh",
+    "start": "npm run prebuild && electron .",
+    "dist:linux": "npm run prebuild && electron-builder --linux AppImage",
+    "dist:win": "npm run prebuild && electron-builder --win nsis"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^32.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.kjdavwork.gridironlive",
+    "productName": "Gridiron Live",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "app/**/*"
+    ],
+    "linux": {
+      "target": ["AppImage"],
+      "category": "Sports",
+      "icon": "icons/icon.png"
+    },
+    "win": {
+      "target": ["nsis"],
+      "icon": "icons/icon.ico"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "kjdavwork",
+      "repo": "press-box-live"
+    }
+  }
+}

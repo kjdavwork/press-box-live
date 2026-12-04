@@ -1,0 +1,570 @@
+<title>Fairway Live Cups</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: Fairway Live's mown-stripe band and tournament bar -> cup score (two teams, point blocks, projected) -> two columns (session tabs + match rows with hole strips | rail: feed, points by session, how match play scores, course). Mockup-only replay bar fixed to the bottom. */
+:root {
+  --bg: #eef2ef; --surface: #ffffff; --surface-2: #f5f8f5; --ink: #11211a; --muted: #56675e; --line: #d3ddd6;
+  --fairway: #1c5a3d; --fairway-soft: #e0eee5; --on-fairway: #f2f7f3; --on-fairway-muted: #b9d3c3;
+  --live: #c2261d; --live-soft: #fbe4e2; --gold: #8f6400; --gold-soft: #fbf0d4;
+  /* team colors (mockup choices): USA red, Europe and International blue */
+  --usa: #b8202a; --usa-soft: #f6dcdd; --eur: #1d4e9e; --eur-soft: #dce5f5; --intl: #1d4e9e; --intl-soft: #dce5f5;
+  --on-team: #ffffff;
+  --band-1: #174d34; --band-2: #1c5a3d;
+  --font-display: "Zilla Slab", "Rockwell", Georgia, serif;
+  --font-body: "Public Sans", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b120f; --surface: #121b17; --surface-2: #18231e; --ink: #e2ebe5; --muted: #8fa298; --line: #25332c;
+    --fairway: #6fcf97; --fairway-soft: #16301f; --on-fairway: #eaf3ed; --on-fairway-muted: #9fc2ad;
+    --live: #ff6e61; --live-soft: #3a1a17; --gold: #e8b84a; --gold-soft: #33280f;
+    --usa: #e5545b; --usa-soft: #3b1a1d; --eur: #5b8ae0; --eur-soft: #172540; --intl: #5b8ae0; --intl-soft: #172540;
+    --on-team: #ffffff; --band-1: #0f2e20; --band-2: #133826;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b120f; --surface: #121b17; --surface-2: #18231e; --ink: #e2ebe5; --muted: #8fa298; --line: #25332c;
+  --fairway: #6fcf97; --fairway-soft: #16301f; --on-fairway: #eaf3ed; --on-fairway-muted: #9fc2ad;
+  --live: #ff6e61; --live-soft: #3a1a17; --gold: #e8b84a; --gold-soft: #33280f;
+  --usa: #e5545b; --usa-soft: #3b1a1d; --eur: #5b8ae0; --eur-soft: #172540; --intl: #5b8ae0; --intl-soft: #172540;
+  --on-team: #ffffff; --band-1: #0f2e20; --band-2: #133826;
+  color-scheme: dark;
+}
+.t-USA { --tc: var(--usa); --ts: var(--usa-soft); }
+.t-EUR { --tc: var(--eur); --ts: var(--eur-soft); }
+.t-INTL { --tc: var(--intl); --ts: var(--intl-soft); }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.45; padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--band-1); }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--fairway); outline-offset: 2px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.num { font-variant-numeric: tabular-nums; }
+
+header.band { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; color: var(--on-fairway);
+  background: repeating-linear-gradient(90deg, var(--band-1) 0 36px, var(--band-2) 36px 72px); }
+.band-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; padding-block: 10px; }
+.brand { display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
+.brand b { font-family: var(--font-display); font-weight: 700; font-size: 26px; line-height: 1; }
+.brand b span { color: #ff8b80; }
+.brand small { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--on-fairway-muted); }
+.updated { font-size: 12px; color: var(--on-fairway-muted); }
+
+.tbar { background: var(--surface); border-bottom: 1px solid var(--line); }
+.tbar-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24px; padding-block: 14px 12px; }
+.tname { min-width: 0; margin-right: auto; }
+.tname h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(22px, 3.2vw, 30px); line-height: 1.1; margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tname p { margin: 4px 0 0; color: var(--muted); }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.fact { display: grid; gap: 1px; }
+.fact span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.fact b { font-weight: 600; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-family: var(--font-body); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: var(--surface-2); border: 1px solid var(--line); }
+.pill.live { background: var(--live-soft); color: var(--live); border-color: transparent; }
+.pill.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--live); animation: pulse 1.6s ease-in-out infinite; }
+.pill.final { background: var(--fairway-soft); color: var(--fairway); border-color: transparent; }
+@keyframes pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .pill.live::before { animation: none; } }
+
+/* cup score */
+.cup { margin-block: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 14px; display: grid; gap: 12px; }
+.cup-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.team { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.team.right { flex-direction: row-reverse; text-align: right; }
+.team img, .team .logo-x { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; background: var(--surface-2); }
+.team .who { min-width: 0; margin-right: auto; }
+.team.right .who { margin-right: 0; margin-left: auto; }
+.team .tn { font-family: var(--font-display); font-weight: 700; font-size: 20px; line-height: 1.1; }
+.team .tsub { font-size: 12px; color: var(--muted); }
+.team .big { font-family: var(--font-display); font-weight: 700; font-size: clamp(40px, 7vw, 64px); line-height: .9; color: var(--tc); font-variant-numeric: tabular-nums; }
+.mid { display: grid; justify-items: center; gap: 2px; padding-inline: 8px; }
+.mid b { font-family: var(--font-display); font-size: 22px; line-height: 1; }
+.mid span { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.track { position: relative; display: grid; gap: 3px; }
+.blocks { display: grid; gap: 3px; }
+.blk { height: 16px; border-radius: 3px; border: 1px solid var(--line); }
+.track .half { position: absolute; top: -5px; bottom: -5px; left: 50%; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; }
+.proj { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 13px; color: var(--muted); }
+.proj b { color: var(--ink); }
+.key { display: inline-flex; align-items: center; gap: 6px; }
+.key i { width: 14px; height: 10px; border-radius: 2px; display: inline-block; }
+.banner { padding: 10px 14px; border-radius: 10px; background: var(--gold-soft); color: var(--ink); font-family: var(--font-display); font-weight: 700; font-size: 18px; display: flex; gap: 10px; align-items: center; }
+.banner small { font-family: var(--font-body); font-weight: 500; font-size: 13px; color: var(--muted); }
+
+/* layout */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; padding-bottom: 16px; }
+.rail { display: grid; gap: 16px; min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.panel-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px 8px; flex-wrap: wrap; }
+.panel-h h2, .panel-h h3 { font-family: var(--font-display); font-weight: 700; font-size: 19px; margin: 0; }
+.panel-note { margin: 0; padding: 0 14px 12px; font-size: 12px; color: var(--muted); }
+
+/* session tabs */
+.tabs { display: flex; gap: 6px; padding: 0 14px 12px; overflow-x: auto; }
+.tabs button { flex: 1 0 auto; min-width: 104px; display: grid; gap: 1px; text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+.tabs button[aria-pressed="true"] { border-color: var(--fairway); background: var(--fairway-soft); }
+.tabs .d { font-weight: 700; font-size: 13px; }
+.tabs .f { font-size: 12px; color: var(--muted); }
+.tabs .s { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; display: flex; gap: 6px; align-items: center; }
+.tabs .s .lv { width: 6px; height: 6px; border-radius: 50%; background: var(--live); }
+.tabs .s.pre { color: var(--muted); font-weight: 500; }
+
+/* matches */
+.mhead { display: grid; grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr); gap: 10px; padding: 6px 14px; background: var(--surface-2); border-block: 1px solid var(--line); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.mhead span:last-child { text-align: right; }
+.mhead span:nth-child(2) { text-align: center; }
+.match { border-bottom: 1px solid var(--line); }
+.match:last-child { border-bottom: 0; }
+.mrow { display: grid; grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; padding: 10px 14px 6px; border: 0; background: none; cursor: pointer; text-align: left; }
+.mrow:hover { background: var(--surface-2); }
+.side { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.side.b { flex-direction: row-reverse; text-align: right; }
+.heads { display: flex; flex: none; }
+.heads img, .heads .hx { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: var(--ts); border: 2px solid var(--surface); }
+.heads > * + * { margin-left: -12px; }
+.side.b .heads { flex-direction: row-reverse; }
+.side.b .heads > * + * { margin-left: 0; margin-right: -12px; }
+.names { display: grid; min-width: 0; }
+.nm { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; }
+.side.b .nm { flex-direction: row-reverse; }
+.nm img { width: 14px; height: 14px; border-radius: 50%; object-fit: cover; flex: none; }
+.nm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side.lost .nm { color: var(--muted); font-weight: 500; }
+.st { display: grid; justify-items: center; gap: 2px; }
+.st .chip { min-width: 84px; text-align: center; padding: 4px 8px; border-radius: 6px; font-family: var(--font-display); font-weight: 700; font-size: 17px; line-height: 1.1; background: var(--surface-2); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.st .chip.lead { background: var(--tc); color: var(--on-team); border-color: transparent; }
+.st .chip.won { background: var(--ts); color: var(--tc); border-color: color-mix(in srgb, var(--tc) 40%, transparent); }
+.st .chip.pre { font-family: var(--font-body); font-size: 13px; font-weight: 600; color: var(--muted); }
+.st small { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st small.dormie { color: var(--gold); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.st small.live { color: var(--live); font-weight: 600; }
+.strip { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 2px; padding: 0 14px 10px; }
+.strip i { height: 8px; border-radius: 2px; background: transparent; border: 1px dashed var(--line); }
+.strip i.w { background: var(--tc); border: 0; }
+.strip i.h { background: var(--line); border: 0; }
+.strip i.x { border: 0; background: repeating-linear-gradient(135deg, var(--line) 0 2px, transparent 2px 5px); opacity: .6; }
+.strip i:nth-child(9) { margin-right: 4px; }
+.detail { padding: 0 14px 12px; }
+.sc { overflow-x: auto; }
+.sc table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sc th, .sc td { text-align: center; padding: 4px 2px; border-bottom: 1px solid var(--line); }
+.sc th:first-child, .sc td:first-child { text-align: left; color: var(--muted); font-weight: 600; width: 64px; }
+.sc thead th { color: var(--muted); font-weight: 600; }
+.sc td.won { color: var(--tc); font-weight: 700; }
+.sc td.run { font-weight: 700; color: var(--tc); }
+.sc td.as { color: var(--muted); font-weight: 600; }
+.note { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+
+/* rail */
+.feed { list-style: none; margin: 0; padding: 0 14px 12px; display: grid; gap: 10px; max-height: 360px; overflow-y: auto; }
+.feed li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 8px; font-size: 13px; }
+.feed time { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 2px; }
+.feed .tag { font-weight: 700; color: var(--tc); }
+.feed li.big { background: var(--gold-soft); border-radius: 8px; padding: 6px 8px; margin-inline: -8px; }
+.ledger { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ledger th, .ledger td { padding: 6px 14px; border-top: 1px solid var(--line); text-align: right; }
+.ledger th:first-child, .ledger td:first-child { text-align: left; }
+.ledger thead th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-top: 0; }
+.ledger td.w { font-weight: 700; color: var(--tc); }
+.ledger tfoot td { font-weight: 700; font-family: var(--font-display); font-size: 16px; }
+.ledger td.pend { color: var(--muted); }
+.gloss { margin: 0; padding: 0 14px 12px; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; font-size: 13px; }
+.gloss dt { font-family: var(--font-display); font-weight: 700; }
+.gloss dd { margin: 0; color: var(--muted); }
+.course { padding: 0 14px 12px; display: grid; gap: 4px; font-size: 13px; }
+.course b { font-family: var(--font-display); font-size: 16px; }
+
+/* replay bar (mockup only) */
+.replay { position: fixed; inset: auto 0 0; z-index: 25; background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -6px 18px rgb(0 0 0 / .08); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.rp { display: grid; gap: 8px; padding-block: 10px; }
+.rp-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.rp-top .lbl { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
+.rp-top select { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 5px 8px; }
+.rp-top .when { font-weight: 600; font-variant-numeric: tabular-nums; margin-right: auto; }
+.rp-top button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 5px 10px; cursor: pointer; font-weight: 600; font-size: 13px; }
+.rp-jumps { display: flex; gap: 6px; overflow-x: auto; }
+.rp-jumps button { flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.rp input[type=range] { width: 100%; accent-color: var(--fairway); }
+.rp small { font-size: 11px; color: var(--muted); }
+
+@media (max-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .cup { padding: 12px; }
+  .team { gap: 8px; }
+  .team img, .team .logo-x { width: 30px; height: 30px; }
+  .team .tn { font-size: 15px; }
+  .team .tsub { display: none; }
+  .mid b { font-size: 17px; }
+  .mhead, .mrow { grid-template-columns: minmax(0, 1fr) 82px minmax(0, 1fr); gap: 6px; }
+  .mrow { padding-inline: 10px; }
+  .strip, .detail { padding-inline: 10px; }
+  .heads { display: none; }
+  .st .chip { min-width: 72px; font-size: 15px; }
+  .nm { font-size: 13px; }
+  .blk { height: 12px; }
+}
+</style>
+
+<header class="band">
+  <div class="wrap band-row">
+    <div class="brand"><b>Fairway <span>Live</span></b><small>PGA Tour</small></div>
+    <span class="updated" id="updated"></span>
+  </div>
+</header>
+<section class="tbar">
+  <div class="wrap tbar-row">
+    <div class="tname"><h1 id="ename"></h1><p id="esub"></p></div>
+    <div class="facts" id="facts"></div>
+  </div>
+</section>
+<main class="wrap">
+  <section class="cup" id="cup" aria-label="Cup score"></section>
+  <div class="layout">
+    <section class="panel">
+      <div class="panel-h"><h2 id="sname"></h2><span class="num" id="sscore"></span></div>
+      <nav class="tabs" id="tabs" aria-label="Sessions"></nav>
+      <div id="mlist"></div>
+    </section>
+    <aside class="rail">
+      <section class="panel"><div class="panel-h"><h3>Live feed</h3></div><ul class="feed" id="feed"></ul></section>
+      <section class="panel"><div class="panel-h"><h3>Points by session</h3></div><div id="ledger"></div></section>
+      <section class="panel"><div class="panel-h"><h3>How match play scores</h3></div>
+        <dl class="gloss">
+          <dt>2 UP</dt><dd>Ahead by two holes. A hole goes to the lower score; a tie halves it.</dd>
+          <dt>AS</dt><dd>All square: level.</dd>
+          <dt>Dormie</dt><dd>Ahead by as many holes as are left. The other side can only halve.</dd>
+          <dt>3 &amp; 2</dt><dd>Won three up with two holes left to play.</dd>
+          <dt>Points</dt><dd>A match won is one point; a halved match is half a point each.</dd>
+          <dt>Foursomes</dt><dd>Two-player teams, one ball, alternate shots.</dd>
+          <dt>Four-Balls</dt><dd>Two-player teams, each plays their own ball; the better score counts.</dd>
+        </dl>
+      </section>
+      <section class="panel"><div class="panel-h"><h3>Course</h3></div><div class="course" id="course"></div></section>
+    </aside>
+  </div>
+</main>
+
+<div class="replay" role="region" aria-label="Mockup replay">
+  <div class="wrap rp">
+    <div class="rp-top">
+      <span class="lbl">Mockup replay</span>
+      <select id="evsel" aria-label="Event"></select>
+      <span class="when" id="when"></span>
+      <button id="play" type="button">Play</button>
+    </div>
+    <input type="range" id="slider" min="0" max="0" value="0" aria-label="Time">
+    <div class="rp-jumps" id="jumps"></div>
+    <small>Rebuilt from ESPN's hole-by-hole results. ESPN gives tee times but not hole times, so the replay assumes 15 minutes a hole. The real app reads ESPN's live status.</small>
+  </div>
+</div>
+
+<script>
+const DATA = __DATA__;
+const ASSETS = __ASSETS__;
+const MIN = 60000, HOLE = 15 * MIN;
+const TEAM_NAME = { USA: 'United States', EUR: 'Europe', INTL: 'International' };
+// Which side holds the cup going in: on a tie it keeps it, so it needs only half the points.
+const HOLDER = { '401734110': 'EUR' };
+const FORMAT = { foursome: 'Foursomes', fourball: 'Four-Balls', singles: 'Singles' };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pts = x => (x === 0 ? '0' : (Math.floor(x) || '') + (x % 1 ? '½' : ''));
+const pad = n => String(n).padStart(2, '0');
+const fmtDate = d => `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()}`;
+const TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
+const TIMEZ = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+const WD = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
+function shortSession(name) {
+  const w = name.split(' ');
+  const day = w[0].slice(0, 3);
+  const part = w[1] === 'Morning' ? ' AM' : w[1] === 'Afternoon' ? ' PM' : '';
+  return day + part;
+}
+
+// ---- build each event's timeline ----
+const EVENTS = DATA.events.map(ev => {
+  const [A, B] = ev.teams.map(t => t.abbr);
+  const total = ev.sessions.reduce((n, s) => n + s.matches.length, 0);
+  const holder = HOLDER[ev.id] || null;
+  const sessions = ev.sessions.map((s, si) => {
+    const tees = s.matches.map(m => Date.parse(m.tee));
+    const first = Math.min(...tees);
+    const matches = s.matches.map(m => {
+      const tee = Date.parse(m.tee);
+      const walkover = m.halved && m.holes.length <= 1;
+      return { ...m, si, teeMs: tee, walkover, endMs: walkover ? first : tee + m.holes.length * HOLE };
+    });
+    return { ...s, si, first, last: Math.max(...matches.map(m => m.endMs)), matches };
+  });
+  // Replay steps: every 10 minutes through each session, skipping the gaps between sessions.
+  const steps = [];
+  sessions.forEach(s => {
+    for (let t = s.first - 10 * MIN; t <= s.last + 10 * MIN; t += 10 * MIN) steps.push(t);
+  });
+  // Feed events, worked out once.
+  const finals = sessions.flatMap(s => s.matches).sort((x, y) => x.endMs - y.endMs);
+  const events = [];
+  const run = { [A]: 0, [B]: 0 };
+  let decided = false, retained = false;
+  const toWin = total / 2 + 0.5;
+  for (const m of finals) {
+    const who = m.halved ? null : m.winner;
+    if (who) run[who] += 1; else { run[A] += .5; run[B] += .5; }
+    events.push({ t: m.endMs, m });
+    for (const T of [A, B]) {
+      if (!retained && !decided && holder === T && run[T] >= total / 2 && run[T] < toWin) {
+        retained = true; events.push({ t: m.endMs, big: true, team: T, text: `${TEAM_NAME[T]} retains the ${ev.name}`, sub: `${pts(run[T])} points: the holder keeps the cup on a tie` });
+      }
+      if (!decided && run[T] >= toWin) {
+        decided = true; events.push({ t: m.endMs, big: true, team: T, text: `${TEAM_NAME[T]} wins the ${ev.name}`, sub: `Reached ${pts(toWin)} points with ${TEAM_NAME[T] === TEAM_NAME[A] ? pts(run[B]) : pts(run[A])} for the other side` });
+      }
+    }
+  }
+  sessions.forEach(s => {
+    const sp = { [A]: 0, [B]: 0 };
+    s.matches.forEach(m => { if (m.halved) { sp[A] += .5; sp[B] += .5; } else sp[m.winner] += 1; });
+    const lead = sp[A] === sp[B] ? null : sp[A] > sp[B] ? A : B;
+    events.push({ t: s.last + 1, session: true, team: lead, text: lead ? `${TEAM_NAME[lead]} takes ${s.name}, ${pts(sp[lead])}–${pts(sp[lead === A ? B : A])}` : `${s.name} halved, ${pts(sp[A])}–${pts(sp[B])}` });
+  });
+  events.sort((x, y) => x.t - y.t);
+  return { ...ev, A, B, total, toWin, holder, sessions, steps, events };
+});
+
+// ---- match state at time t ----
+function stateAt(m, t) {
+  if (m.walkover) return t >= m.endMs ? { s: 'final', k: 0, text: 'Halved', sub: 'Not played', lead: null } : { s: 'pre', k: 0, text: TIME.format(m.teeMs), sub: 'Tee time' };
+  if (t < m.teeMs) return { s: 'pre', k: 0, text: TIME.format(m.teeMs), sub: 'Tee time' };
+  const k = Math.min(m.holes.length, Math.floor((t - m.teeMs) / HOLE));
+  let d = 0;
+  for (let i = 0; i < k; i++) d += m.holes[i] === 'a' ? 1 : m.holes[i] === 'b' ? -1 : 0;
+  if (k === m.holes.length) {
+    if (m.halved) return { s: 'final', k, text: 'Halved', sub: 'Final', lead: null };
+    return { s: 'final', k, text: m.result, sub: 'Final', lead: m.winner, won: true };
+  }
+  const left = 18 - k;
+  const lead = d > 0 ? 'A' : d < 0 ? 'B' : null;
+  if (k === 0) return { s: 'live', k, text: 'AS', sub: 'On the 1st', lead: null };
+  return { s: 'live', k, text: d ? `${Math.abs(d)} UP` : 'AS', sub: Math.abs(d) === left ? 'Dormie' : `Thru ${k}`, dormie: Math.abs(d) === left, lead, d };
+}
+function scoreAt(ev, t, onlySession) {
+  const r = { done: { [ev.A]: 0, [ev.B]: 0 }, proj: { [ev.A]: 0, [ev.B]: 0 }, live: 0, pre: 0 };
+  ev.sessions.forEach(s => {
+    if (onlySession != null && s.si !== onlySession) return;
+    s.matches.forEach(m => {
+      const st = stateAt(m, t);
+      if (st.s === 'final') {
+        if (st.lead) r.done[st.lead] += 1; else { r.done[ev.A] += .5; r.done[ev.B] += .5; }
+      } else if (st.s === 'live') {
+        r.live++;
+        if (st.lead) r.proj[st.lead === 'A' ? ev.A : ev.B] += 1; else { r.proj[ev.A] += .5; r.proj[ev.B] += .5; }
+      } else r.pre++;
+    });
+  });
+  return r;
+}
+
+// ---- UI state ----
+let E = EVENTS[0], step = 0, pick = null, open = new Set(), timer = null;
+const img = (src, cls, alt = '') => src ? `<img class="${cls || ''}" src="${src}" alt="${esc(alt)}">` : `<span class="${cls === 'flag' ? '' : 'hx'}"></span>`;
+
+function currentSession(t) {
+  let cur = 0;
+  E.sessions.forEach(s => { if (t >= s.first - 10 * MIN) cur = s.si; });
+  return cur;
+}
+
+function render() {
+  const t = E.steps[step];
+  const now = new Date(t);
+  const total = scoreAt(E, t);
+  const anyLive = total.live > 0;
+  const allDone = total.live === 0 && total.pre === 0;
+  const si = pick ?? currentSession(t);
+
+  $('updated').textContent = `Replay · ${WD.format(now)} ${fmtDate(now)} · ${TIMEZ.format(now)}`;
+  $('when').textContent = `${WD.format(now)} ${fmtDate(now)} · ${TIMEZ.format(now)}`;
+  $('ename').innerHTML = `${esc(E.name)} ${anyLive ? `<span class="pill live">Live · ${esc(E.sessions[currentSession(t)].name)}</span>` : allDone ? '<span class="pill final">Final</span>' : '<span class="pill">Between sessions</span>'}`;
+  const s0 = new Date(E.start), s1 = new Date(E.end);
+  $('esub').textContent = `${E.course.name} · ${E.course.city}${E.course.state ? ', ' + E.course.state : ''} · ${fmtDate(new Date(E.sessions[0].first))} – ${fmtDate(new Date(E.sessions.at(-1).first))}`;
+  $('facts').innerHTML = [
+    ['Format', 'Team match play'],
+    ['Matches', `${E.total} · ${E.sessions.length} sessions`],
+    ['To win', pts(E.toWin)],
+    ...(E.holder ? [['Holder', `${TEAM_NAME[E.holder]} (${pts(E.total / 2)} retains)`]] : []),
+  ].map(([k, v]) => `<div class="fact"><span>${k}</span><b>${esc(v)}</b></div>`).join('');
+
+  renderCup(t, total);
+  renderSession(t, si);
+  renderFeed(t);
+  renderLedger(t);
+  const c = E.course;
+  $('course').innerHTML = `<b>${esc(c.name)}</b><span>${esc(c.city)}${c.state ? ', ' + esc(c.state) : ''}</span><span class="num">Par ${c.par} · ${(c.yards || 0).toLocaleString('en-US')} yards</span>`;
+  $('slider').value = step;
+}
+
+function renderCup(t, r) {
+  const { A, B, total } = E;
+  const dA = r.done[A], dB = r.done[B], pA = r.proj[A], pB = r.proj[B];
+  const teamHtml = (T, right) => {
+    const logo = ASSETS.logos[T];
+    const sub = E.holder === T ? 'Holds the cup' : E.holder ? 'Challenger' : '';
+    return `<div class="team t-${T}${right ? ' right' : ''}">${logo ? `<img src="${logo}" alt="">` : '<span class="logo-x"></span>'}<div class="who"><div class="tn">${TEAM_NAME[T]}</div><div class="tsub">${sub}</div></div><div class="big">${pts(T === A ? dA : dB)}</div></div>`;
+  };
+  // One block per point: the first team fills from the left, the second from the right; projected points striped.
+  const cA = 'var(--' + A.toLowerCase() + ')', cB = 'var(--' + B.toLowerCase() + ')';
+  const sA = 'var(--' + A.toLowerCase() + '-soft)', sB = 'var(--' + B.toLowerCase() + '-soft)';
+  const cl = x => Math.max(0, Math.min(1, x));
+  let blocks = '';
+  for (let i = 0; i < total; i++) {
+    const j = total - 1 - i;
+    const a1 = cl(dA - i) * 100, a2 = cl(dA + pA - i) * 100;
+    const b1 = 100 - cl(dB - j) * 100, b2 = 100 - cl(dB + pB - j) * 100;
+    const bg = `linear-gradient(90deg, ${cA} 0 ${a1}%, ${sA} ${a1}% ${a2}%, transparent ${a2}% ${b2}%, ${sB} ${b2}% ${b1}%, ${cB} ${b1}% 100%)`;
+    blocks += `<div class="blk" style="background:${bg}"></div>`;
+  }
+  const decided = E.events.filter(e => e.big && e.t <= t).at(-1);
+  const pa = dA + pA, pb = dB + pB;
+  $('cup').innerHTML = `
+    ${decided ? `<div class="banner t-${decided.team}">🏆 ${esc(decided.text)} <small>${esc(decided.sub)}</small></div>` : ''}
+    <div class="cup-row">${teamHtml(A, false)}<div class="mid"><b>${pts(E.toWin)}</b><span>to win</span></div>${teamHtml(B, true)}</div>
+    <div class="track"><div class="blocks" style="grid-template-columns:repeat(${total},minmax(0,1fr))">${blocks}</div><span class="half" title="Halfway"></span></div>
+    <div class="proj">
+      ${r.live ? `<span>Projected if every match on the course ended as it stands: <b>${A} ${pts(pa)} – ${B} ${pts(pb)}</b></span>` : `<span>${r.pre ? `${r.pre} matches still to play` : 'All matches complete'}</span>`}
+      <span class="key"><i style="background:${cA}"></i>Won <i style="background:${sA}"></i>Leading now</span>
+    </div>`;
+}
+
+function renderSession(t, si) {
+  const ev = E;
+  $('tabs').innerHTML = ev.sessions.map(s => {
+    const r = scoreAt(ev, t, s.si);
+    const started = r.pre < s.matches.length;
+    const sc = started ? `${ev.A} ${pts(r.done[ev.A])} – ${pts(r.done[ev.B])} ${ev.B}` : TIME.format(s.first);
+    return `<button type="button" data-s="${s.si}" aria-pressed="${s.si === si}"><span class="d">${shortSession(s.name)}</span><span class="f">${FORMAT[s.format] || s.format}</span><span class="s${started ? '' : ' pre'}">${r.live ? '<i class="lv"></i>' : ''}${sc}</span></button>`;
+  }).join('');
+  const s = ev.sessions[si];
+  const r = scoreAt(ev, t, si);
+  $('sname').textContent = s.name;
+  $('sscore').textContent = r.live ? `${ev.A} ${pts(r.done[ev.A])} – ${pts(r.done[ev.B])} ${ev.B} · ${r.live} on the course` : r.pre === s.matches.length ? `First tee ${TIMEZ.format(s.first)}` : `${ev.A} ${pts(r.done[ev.A])} – ${pts(r.done[ev.B])} ${ev.B}`;
+  const head = `<div class="mhead"><span>${TEAM_NAME[ev.A]}</span><span>Match</span><span>${TEAM_NAME[ev.B]}</span></div>`;
+  $('mlist').innerHTML = head + s.matches.map(m => matchHtml(m, t)).join('');
+}
+
+function sideHtml(sd, cls) {
+  return `<div class="side ${cls} t-${sd.team}"><div class="heads">${sd.players.map(p => img(ASSETS.heads[p.id], '', p.name)).join('')}</div><div class="names">${sd.players.map(p => `<span class="nm">${ASSETS.flags[p.flag] ? `<img src="${ASSETS.flags[p.flag]}" alt="${esc(p.country)}" title="${esc(p.country)}">` : ''}<span>${esc(p.last)}</span></span>`).join('')}</div></div>`;
+}
+
+function matchHtml(m, t) {
+  const st = stateAt(m, t);
+  const [a, b] = m.sides;
+  const leadTeam = st.s === 'final' ? st.lead : st.lead === 'A' ? a.team : st.lead === 'B' ? b.team : null;
+  const lost = T => st.s === 'final' && st.lead && st.lead !== T ? ' lost' : '';
+  const chipCls = st.s === 'pre' ? 'pre' : st.s === 'final' ? (st.lead ? 'won' : '') : (st.lead ? 'lead' : '');
+  const subCls = st.dormie ? 'dormie' : st.s === 'live' ? 'live' : '';
+  const strip = Array.from({ length: 18 }, (_, i) => {
+    if (m.walkover) return '<i class="x"></i>';
+    if (i >= st.k) return st.s === 'final' ? '<i class="x"></i>' : '<i></i>';
+    const h = m.holes[i];
+    return h === 'a' ? `<i class="w t-${a.team}"></i>` : h === 'b' ? `<i class="w t-${b.team}"></i>` : '<i class="h"></i>';
+  }).join('');
+  const isOpen = open.has(m.id);
+  return `<div class="match">
+    <button class="mrow" type="button" data-m="${m.id}" aria-expanded="${isOpen}">
+      ${sideHtml(a, 'a' + lost(a.team))}
+      <div class="st${leadTeam ? ' t-' + leadTeam : ''}"><span class="chip ${chipCls}">${esc(st.text)}${st.s === 'final' && st.lead ? '' : ''}</span><small class="${subCls}">${esc(st.s === 'final' && leadTeam ? leadTeam + ' wins' : st.sub)}</small></div>
+      ${sideHtml(b, 'b' + lost(b.team))}
+    </button>
+    <div class="strip" aria-label="Hole by hole">${strip}</div>
+    ${isOpen ? detailHtml(m, st) : ''}
+  </div>`;
+}
+
+function detailHtml(m, st) {
+  const [a, b] = m.sides;
+  if (m.walkover) return `<div class="detail"><p class="note">This match was halved without being played; each team gets half a point.</p></div>`;
+  const holes = E.course.holes;
+  let d = 0;
+  const cells = { won: [], run: [] };
+  for (let i = 0; i < 18; i++) {
+    if (i >= st.k) { cells.won.push('<td></td>'); cells.run.push('<td></td>'); continue; }
+    const h = m.holes[i];
+    d += h === 'a' ? 1 : h === 'b' ? -1 : 0;
+    const T = h === 'a' ? a.team : h === 'b' ? b.team : null;
+    cells.won.push(T ? `<td class="won t-${T}">${T}</td>` : '<td class="as">½</td>');
+    const L = d > 0 ? a.team : d < 0 ? b.team : null;
+    cells.run.push(L ? `<td class="run t-${L}">${Math.abs(d)} UP</td>` : '<td class="as">AS</td>');
+  }
+  return `<div class="detail"><div class="sc"><table>
+    <thead><tr><th>Hole</th>${holes.map(h => `<th>${h.n}</th>`).join('')}</tr></thead>
+    <tbody>
+      <tr><td>Par</td>${holes.map(h => `<td>${h.par}</td>`).join('')}</tr>
+      <tr><td>Hole won</td>${cells.won.join('')}</tr>
+      <tr><td>Match</td>${cells.run.join('')}</tr>
+    </tbody></table></div>
+    <p class="note">Tee time ${TIMEZ.format(m.teeMs)}. ${FORMAT[E.sessions[m.si].format]} · ${esc(E.sessions[m.si].name)}.</p></div>`;
+}
+
+function renderFeed(t) {
+  const items = E.events.filter(e => e.t <= t).slice(-40).reverse();
+  if (!items.length) { $('feed').innerHTML = `<li><time></time><span>Results show here as matches finish. First tee ${TIMEZ.format(E.sessions[0].first)}.</span></li>`; return; }
+  $('feed').innerHTML = items.map(e => {
+    const tm = TIME.format(e.t);
+    if (e.big) return `<li class="big t-${e.team}"><time>${tm}</time><span><b>🏆 ${esc(e.text)}</b><br>${esc(e.sub)}</span></li>`;
+    if (e.session) return `<li class="${e.team ? 't-' + e.team : ''}"><time>${tm}</time><span><b>${esc(e.text)}</b></span></li>`;
+    const m = e.m, [a, b] = m.sides;
+    const nm = sd => sd.players.map(p => p.last).join(' / ');
+    if (m.halved) return `<li><time>${tm}</time><span><b>Halved</b> ${esc(nm(a))} and ${esc(nm(b))}${m.walkover ? ' (not played)' : ''}</span></li>`;
+    const w = m.winner === a.team ? a : b, l = w === a ? b : a;
+    return `<li class="t-${w.team}"><time>${tm}</time><span><span class="tag">${w.team}</span> ${esc(nm(w))} beat ${esc(nm(l))}, ${esc(m.result)}</span></li>`;
+  }).join('');
+}
+
+function renderLedger(t) {
+  const { A, B } = E;
+  const rows = E.sessions.map(s => {
+    const r = scoreAt(E, t, s.si);
+    const started = r.pre < s.matches.length;
+    if (!started) return `<tr><td>${shortSession(s.name)} ${FORMAT[s.format]}</td><td class="pend">–</td><td class="pend">–</td></tr>`;
+    const a = r.done[A], b = r.done[B], done = r.live === 0 && r.pre === 0;
+    return `<tr><td>${shortSession(s.name)} ${FORMAT[s.format]}${done ? '' : ' <small style="color:var(--live)">live</small>'}</td><td class="${done && a > b ? 'w t-' + A : ''}">${pts(a)}</td><td class="${done && b > a ? 'w t-' + B : ''}">${pts(b)}</td></tr>`;
+  }).join('');
+  const tot = scoreAt(E, t);
+  $('ledger').innerHTML = `<table class="ledger"><thead><tr><th>Session</th><th>${A}</th><th>${B}</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td>Total</td><td class="t-${A}" style="color:var(--tc)">${pts(tot.done[A])}</td><td class="t-${B}" style="color:var(--tc)">${pts(tot.done[B])}</td></tr></tfoot></table>`;
+}
+
+function loadEvent(i, at) {
+  E = EVENTS[i]; pick = null; open = new Set();
+  $('slider').max = E.steps.length - 1;
+  step = at ?? E.steps.length - 1;
+  $('jumps').innerHTML = E.sessions.map(s => `<button type="button" data-j="${s.si}">${shortSession(s.name)} ${FORMAT[s.format]}</button>`).join('') + '<button type="button" data-j="end">Final</button>';
+  render();
+}
+
+$('evsel').innerHTML = EVENTS.map((e, i) => `<option value="${i}">${esc(e.name)} ${new Date(e.sessions[0].first).getFullYear()}</option>`).join('');
+$('evsel').addEventListener('change', e => { stop(); loadEvent(+e.target.value); });
+$('slider').addEventListener('input', e => { step = +e.target.value; pick = null; render(); });
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { pick = +b.dataset.s; render(); } });
+$('mlist').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; const id = b.dataset.m; open.has(id) ? open.delete(id) : open.add(id); render(); });
+$('jumps').addEventListener('click', e => {
+  const b = e.target.closest('button[data-j]'); if (!b) return; stop(); pick = null;
+  if (b.dataset.j === 'end') step = E.steps.length - 1;
+  else { const s = E.sessions[+b.dataset.j]; step = E.steps.findIndex(x => x >= s.first + 3 * 60 * MIN); if (step < 0) step = E.steps.length - 1; }
+  render();
+});
+function stop() { if (timer) { clearInterval(timer); timer = null; $('play').textContent = 'Play'; } }
+$('play').addEventListener('click', () => {
+  if (timer) return stop();
+  if (step >= E.steps.length - 1) step = 0;
+  $('play').textContent = 'Pause';
+  timer = setInterval(() => { if (step >= E.steps.length - 1) return stop(); step++; pick = null; render(); }, 700);
+});
+
+// Opens on the 2025 Ryder Cup's Sunday singles, three hours in, when most matches are on the course.
+const sun = EVENTS[0].sessions.at(-1);
+loadEvent(0, EVENTS[0].steps.findIndex(x => x >= sun.first + 3 * 60 * MIN));
+</script>

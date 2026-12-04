@@ -1,0 +1,16 @@
+# deploy/push.sh's settings. Copy this file to deploy/config.local (kept out of
+# git by the *.local rule) and fill it in. push.sh also sends it to the server
+# as ~/server-update.conf for deploy/server-update.sh.
+
+# Your SSH login on the server, e.g. you@192.168.1.20
+SERVER=you@your-server
+
+# Where push.sh copies each app's source first (one folder per app inside it)
+STAGING=/path/to/staging
+
+# The folder with the shared docker-compose.yml and each app's build folder
+COMPOSE_DIR=/path/to/docker
+
+# NHL Live's test and production sites (each with src/, dist/, public/, api/)
+NHL_TEST_DIR=/path/to/nhl-test
+NHL_PROD_DIR=/path/to/nhl-prod

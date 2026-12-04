@@ -1,0 +1,892 @@
+<meta charset="utf-8">
+<title>Diamond Live</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: navy band with a seam-stitch edge -> view/day bar -> two columns (game groups as a card grid | rail: standings, My Team) -> game detail as a sheet (full screen on phones). Mockup-only replay bar fixed to the bottom. */
+:root {
+  --bg: #eef1f5; --surface: #ffffff; --surface-2: #f5f7fa; --ink: #111a2e; --muted: #59647a; --line: #d8dde6;
+  --navy: #0e1c38; --navy-2: #162a50; --on-navy: #eef2fa; --on-navy-muted: #a9b6cf;
+  --clay: #b8562a; --clay-soft: #f6e3d9; --grass: #2e7a4c; --grass-2: #3a8d5b; --dirt: #c98a5c;
+  --live: #d1243b; --live-soft: #fbe3e6; --ball: #2e8a57; --strike: #d1243b; --inplay: #2a5bd0; --gold: #8a6400; --gold-soft: #fbf0d2;
+  --seam: #d1243b;
+  --font-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --font-body: "Barlow", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0a0f1c; --surface: #111a2c; --surface-2: #172238; --ink: #e6ebf5; --muted: #93a0b8; --line: #243150;
+    --navy: #0b1630; --navy-2: #12224a; --on-navy: #eef2fa; --on-navy-muted: #9fb0d0;
+    --clay: #e08257; --clay-soft: #3a2216; --grass: #23573a; --grass-2: #2a6644; --dirt: #8a5a3a;
+    --live: #ff5c6f; --live-soft: #3b1520; --ball: #55c985; --strike: #ff5c6f; --inplay: #6f9bff; --gold: #e3b33f; --gold-soft: #33280f;
+    --seam: #ff5c6f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0a0f1c; --surface: #111a2c; --surface-2: #172238; --ink: #e6ebf5; --muted: #93a0b8; --line: #243150;
+  --navy: #0b1630; --navy-2: #12224a; --on-navy: #eef2fa; --on-navy-muted: #9fb0d0;
+  --clay: #e08257; --clay-soft: #3a2216; --grass: #23573a; --grass-2: #2a6644; --dirt: #8a5a3a;
+  --live: #ff5c6f; --live-soft: #3b1520; --ball: #55c985; --strike: #ff5c6f; --inplay: #6f9bff; --gold: #e3b33f; --gold-soft: #33280f;
+  --seam: #ff5c6f; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.45; padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 40; background: var(--navy); }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--clay); outline-offset: 2px; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+
+/* band: navy with a baseball-seam stitch along the bottom edge */
+header.band { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; background: var(--navy); color: var(--on-navy); }
+header.band::after { content: ""; display: block; height: 5px;
+  background: repeating-linear-gradient(115deg, transparent 0 6px, var(--seam) 6px 9px, transparent 9px 14px) top / 100% 3px no-repeat,
+              linear-gradient(var(--navy-2), var(--navy-2)) bottom / 100% 2px no-repeat; }
+.band-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; padding-block: 10px 8px; }
+.brand { display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
+.brand b { font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 1; letter-spacing: .01em; text-transform: uppercase; }
+.brand b span { color: #f08a5d; }
+.brand small { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--on-navy-muted); font-weight: 600; }
+.updated { font-size: 12px; color: var(--on-navy-muted); }
+
+/* view + day bar */
+.sub { background: var(--surface); border-bottom: 1px solid var(--line); }
+.sub-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-block: 10px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex: none; }
+.seg button { border: 0; background: var(--surface); padding: 6px 14px; font-weight: 600; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--navy); color: var(--on-navy); }
+.days { display: flex; gap: 6px; overflow-x: auto; min-width: 0; flex: 1; justify-content: flex-end; }
+.days button { flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 5px 10px; font-size: 13px; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; }
+.days button[aria-pressed="true"] { border-color: var(--clay); background: var(--clay-soft); color: var(--ink); }
+.days button:disabled { color: var(--muted); cursor: not-allowed; opacity: .6; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; padding-block: 16px; }
+.rail { display: grid; gap: 16px; min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.panel-h { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 12px 14px 8px; }
+.panel-h h2, .panel-h h3 { font-family: var(--font-display); font-weight: 700; font-size: 21px; margin: 0; text-transform: uppercase; letter-spacing: .02em; }
+.note { margin: 0; padding: 0 14px 12px; font-size: 12px; color: var(--muted); }
+
+.dayhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 12px; }
+.dayhead h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: clamp(24px, 3.4vw, 32px); text-transform: uppercase; letter-spacing: .01em; line-height: 1.05; }
+.group { margin-bottom: 18px; }
+.group > h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-family: var(--font-display); font-weight: 700; font-size: 16px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.group > h2 .ct { font-family: var(--font-body); font-size: 12px; letter-spacing: 0; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; color: var(--ink); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+
+/* game card */
+.card { display: grid; gap: 8px; text-align: left; width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; min-width: 0; }
+.card:hover { border-color: color-mix(in srgb, var(--ink) 30%, var(--line)); }
+.card.is-live { border-color: color-mix(in srgb, var(--live) 45%, var(--line)); }
+.card.mine { box-shadow: inset 0 0 0 1px var(--clay); border-color: var(--clay); }
+.card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .03em; background: var(--surface-2); border: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pill.live { background: var(--live-soft); color: var(--live); border-color: transparent; }
+.pill.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--live); animation: pulse 1.6s ease-in-out infinite; }
+.pill.final { background: var(--surface-2); color: var(--muted); }
+.pill.delay { background: var(--gold-soft); color: var(--gold); border-color: transparent; }
+.pill.stretch { background: var(--gold-soft); color: var(--gold); border-color: transparent; }
+@keyframes pulse { 50% { opacity: .3; } }
+.tv { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.card-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.rows { display: grid; gap: 4px; min-width: 0; }
+.tm { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.tm img, .tm .lx { width: 26px; height: 26px; object-fit: contain; }
+.tm .nm { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.tm .nm b { font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: .02em; }
+.tm .nm small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tm .r { font-family: var(--font-display); font-weight: 700; font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; min-width: 1.2em; text-align: right; }
+.tm.lose .nm b, .tm.lose .r { color: var(--muted); }
+.mini { display: grid; justify-items: center; gap: 3px; }
+.mini svg { width: 46px; height: 38px; display: block; }
+.cnt { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dots { display: inline-flex; gap: 3px; vertical-align: middle; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--muted); }
+.dots i.on { background: var(--ink); border-color: var(--ink); }
+.card-foot { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6px; display: grid; gap: 2px; min-width: 0; }
+.card-foot b { color: var(--ink); font-weight: 600; }
+.card-foot .last { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card canvas.strip { width: 100%; height: 40px; display: block; border-radius: 6px; }
+.lsmini { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* rail: standings */
+.st-tabs { display: flex; gap: 8px; padding: 0 14px 10px; flex-wrap: wrap; }
+table.st { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+table.st th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; text-align: right; padding: 5px 6px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+table.st th:first-child { text-align: left; padding-left: 14px; }
+table.st td { text-align: right; padding: 5px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.st td:first-child { text-align: left; padding-left: 14px; }
+table.st td.tn { display: flex; align-items: center; gap: 6px; }
+table.st td.tn img { width: 18px; height: 18px; object-fit: contain; }
+table.st tr.fav td { background: color-mix(in srgb, var(--clay-soft) 70%, transparent); }
+table.st tr.cutline td { border-bottom: 2px dashed var(--muted); }
+table.st tr.div-h td { font-family: var(--font-display); font-weight: 700; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--surface); padding-top: 10px; }
+.chg { font-size: 11px; font-weight: 700; }
+.chg.up { color: var(--ball); } .chg.dn { color: var(--live); }
+
+/* my team */
+.teamband { border-radius: 10px; padding: 16px 18px; color: #fff; display: grid; gap: 10px; background: var(--navy); position: relative; overflow: hidden; }
+.teamband .tb-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.teamband img { width: 56px; height: 56px; object-fit: contain; background: rgb(255 255 255 / .92); border-radius: 50%; padding: 6px; }
+.teamband h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 30px; text-transform: uppercase; line-height: 1; }
+.teamband .sub2 { font-size: 13px; opacity: .85; }
+.teamband select { margin-left: auto; background: rgb(255 255 255 / .14); color: #fff; border: 1px solid rgb(255 255 255 / .35); border-radius: 8px; padding: 5px 8px; }
+.teamband select option { color: #111; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.tile { background: rgb(255 255 255 / .12); border-radius: 8px; padding: 8px 10px; }
+.tile span { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+.tile b { font-family: var(--font-display); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 16px; }
+.reslist { list-style: none; margin: 0; padding: 0 14px 12px; display: grid; gap: 0; }
+.reslist li { display: grid; grid-template-columns: 74px 26px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; font-variant-numeric: tabular-nums; }
+.reslist li:first-child { border-top: 0; }
+.reslist img { width: 22px; height: 22px; object-fit: contain; }
+.wl { font-weight: 700; } .wl.w { color: var(--ball); } .wl.l { color: var(--live); }
+.mysum { padding: 0 14px 12px; display: grid; gap: 8px; font-size: 13px; }
+.mysum .line { display: flex; justify-content: space-between; gap: 8px; }
+
+/* detail sheet */
+.sheet { position: fixed; inset: 0; z-index: 50; background: rgb(5 10 20 / .55); display: grid; place-items: start center; overflow-y: auto; padding: max(16px, env(safe-area-inset-top, 0px)) 12px 170px; }
+.sheet-in { width: min(980px, 100%); background: var(--bg); border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+.sh-head { background: var(--navy); color: var(--on-navy); padding: 14px 16px 12px; display: grid; gap: 10px; position: relative; }
+.sh-close { position: absolute; top: 10px; right: 10px; border: 1px solid rgb(255 255 255 / .3); background: transparent; color: var(--on-navy); border-radius: 8px; padding: 4px 10px; cursor: pointer; font-weight: 600; }
+.sh-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding-right: 50px; }
+.sh-team { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sh-team.home { flex-direction: row-reverse; text-align: right; }
+.sh-team img { width: 46px; height: 46px; object-fit: contain; background: rgb(255 255 255 / .92); border-radius: 50%; padding: 4px; flex: none; }
+.sh-team .tn { font-family: var(--font-display); font-weight: 700; font-size: 22px; text-transform: uppercase; line-height: 1; }
+.sh-team .tr { font-size: 12px; color: var(--on-navy-muted); }
+.sh-team .big { font-family: var(--font-display); font-weight: 700; font-size: clamp(38px, 7vw, 56px); line-height: .9; margin-left: auto; font-variant-numeric: tabular-nums; }
+.sh-team.home .big { margin-left: 0; margin-right: auto; }
+.sh-mid { text-align: center; display: grid; gap: 4px; justify-items: center; }
+.sh-mid .pill { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .2); color: var(--on-navy); }
+.sh-mid .pill.live { background: var(--live); color: #fff; }
+.sh-mid .pill.live::before { background: #fff; }
+.sh-meta { font-size: 12px; color: var(--on-navy-muted); }
+.sh-tabs { display: flex; gap: 4px; padding: 10px 16px 0; background: var(--surface); border-bottom: 1px solid var(--line); overflow-x: auto; }
+.sh-tabs button { border: 0; background: none; padding: 8px 12px; font-weight: 700; font-family: var(--font-display); font-size: 16px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; flex: none; }
+.sh-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--clay); }
+.sh-body { padding: 16px; display: grid; gap: 16px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.box > h3 { margin: 0 0 8px; font-family: var(--font-display); font-weight: 700; font-size: 18px; text-transform: uppercase; letter-spacing: .03em; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.box > h3 small { font-family: var(--font-body); font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--muted); font-weight: 500; }
+canvas.full { width: 100%; height: 220px; display: block; border-radius: 10px; }
+
+/* at bat */
+.atbat { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.field svg { width: 100%; max-width: 320px; height: auto; display: block; margin: 0 auto; }
+.who { display: grid; gap: 8px; }
+.person { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.person img, .person .hx { width: 48px; height: 36px; border-radius: 6px; object-fit: cover; background: var(--surface-2); flex: none; }
+.person .lbl { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.person b { display: block; font-size: 15px; }
+.person small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.countbig { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; font-family: var(--font-display); font-weight: 700; font-size: 16px; letter-spacing: .06em; }
+.countbig .dots i { width: 13px; height: 13px; }
+.countbig .dots.b i.on { background: var(--ball); border-color: var(--ball); }
+.countbig .dots.s i.on { background: var(--strike); border-color: var(--strike); }
+.countbig .dots.o i.on { background: var(--ink); border-color: var(--ink); }
+.lastplay { font-size: 14px; background: var(--surface-2); border-radius: 8px; padding: 8px 10px; }
+.lastplay b { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.zone-wrap { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; align-items: start; }
+.zone-wrap svg { width: 170px; height: auto; display: block; }
+.pitches { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pitches li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.pitches .pn { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; }
+.k-ball { background: var(--ball); } .k-strike { background: var(--strike); } .k-play { background: var(--inplay); }
+.legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: 0; }
+
+/* line score */
+.ls-wrap { overflow-x: auto; }
+table.ls { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 14px; min-width: 520px; }
+table.ls th, table.ls td { text-align: center; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+table.ls th { font-size: 12px; color: var(--muted); font-weight: 600; }
+table.ls th:first-child, table.ls td:first-child { text-align: left; padding-left: 4px; white-space: nowrap; }
+table.ls td.tot { font-family: var(--font-display); font-weight: 700; font-size: 18px; }
+table.ls th.tot, table.ls td.tot { background: var(--surface-2); }
+table.ls td.cur { box-shadow: inset 0 -3px 0 var(--clay); font-weight: 700; }
+table.ls td img { width: 20px; height: 20px; object-fit: contain; vertical-align: middle; margin-right: 6px; }
+
+/* charts */
+.chart svg { width: 100%; height: auto; display: block; }
+.chart text { fill: var(--muted); font-size: 10px; font-family: var(--font-body); }
+
+/* play-by-play */
+.pbp-tools { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.half { border-top: 1px solid var(--line); padding: 10px 0; }
+.half:first-child { border-top: 0; padding-top: 0; }
+.half h4 { margin: 0 0 6px; font-family: var(--font-display); font-weight: 700; font-size: 16px; text-transform: uppercase; letter-spacing: .05em; display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.half h4 small { font-family: var(--font-body); font-weight: 500; font-size: 12px; color: var(--muted); text-transform: none; letter-spacing: 0; }
+.half ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.half li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; font-size: 13px; padding: 4px 8px; border-radius: 6px; }
+.half li.scored { background: var(--gold-soft); }
+.half li .sc { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* box score */
+.bx { overflow-x: auto; }
+table.bxt { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; min-width: 460px; }
+table.bxt th { font-size: 11px; color: var(--muted); font-weight: 600; text-align: right; padding: 5px 5px; border-bottom: 1px solid var(--line); }
+table.bxt th:first-child, table.bxt td:first-child { text-align: left; }
+table.bxt td { text-align: right; padding: 4px 5px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.bxt td.pl small { color: var(--muted); margin-left: 4px; }
+table.bxt tr.sub td.pl { padding-left: 16px; }
+table.bxt tr.tot td { font-weight: 700; background: var(--surface-2); }
+
+/* preview */
+.prob { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.prob .person { background: var(--surface-2); border-radius: 8px; padding: 8px; }
+.oddsbar { display: flex; height: 26px; border-radius: 6px; overflow: hidden; font-size: 12px; font-weight: 700; color: #fff; margin: 6px 0; }
+.oddsbar div { display: grid; place-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
+.kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; font-size: 13px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; }
+
+/* replay bar (mockup only) */
+.replay { position: fixed; inset: auto 0 0; z-index: 60; background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -6px 18px rgb(0 0 0 / .08); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.rp { display: grid; gap: 8px; padding-block: 10px; }
+.rp-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.rp-top .lbl { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
+.rp-top .when { font-weight: 600; font-variant-numeric: tabular-nums; margin-right: auto; }
+.rp button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 4px 10px; cursor: pointer; font-weight: 600; font-size: 13px; }
+.rp-jumps { display: flex; gap: 6px; overflow-x: auto; }
+.rp-jumps button { flex: none; border-radius: 999px; font-size: 12px; background: var(--surface); }
+.rp input[type=range] { width: 100%; accent-color: var(--clay); }
+.rp small { font-size: 11px; color: var(--muted); }
+
+@media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) {
+  .two, .atbat { grid-template-columns: minmax(0, 1fr); }
+  .zone-wrap { grid-template-columns: 140px minmax(0, 1fr); }
+  .zone-wrap svg { width: 140px; }
+  .sheet { padding: 0 0 170px; }
+  .sheet-in { border-radius: 0; border: 0; min-height: 100%; }
+  .sh-head { padding-top: 46px; }
+  .sh-score { padding-right: 0; gap: 8px; }
+  .sh-team img { width: 34px; height: 34px; }
+  .sh-team .tn { font-size: 17px; }
+  .sh-team .tr { display: none; }
+  .days { justify-content: flex-start; }
+  .prob { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .pill.live::before { animation: none; } }
+</style>
+
+<header class="band">
+  <div class="wrap band-row">
+    <div class="brand"><b>Diamond <span>Live</span></b><small>MLB</small></div>
+    <span class="updated" id="updated"></span>
+  </div>
+</header>
+<nav class="sub" aria-label="View and day">
+  <div class="wrap sub-row">
+    <div class="seg" role="group" aria-label="View">
+      <button type="button" data-v="games">Games</button>
+      <button type="button" data-v="team">My Team</button>
+    </div>
+    <div class="days" id="days"></div>
+  </div>
+</nav>
+<main class="wrap layout">
+  <div id="content" style="min-width:0"></div>
+  <aside class="rail" id="rail"></aside>
+</main>
+<div class="sheet" id="sheet" hidden></div>
+
+<div class="replay" role="region" aria-label="Mockup replay">
+  <div class="wrap rp">
+    <div class="rp-top">
+      <span class="lbl">Mockup replay</span>
+      <span class="when" id="when"></span>
+      <button id="back" type="button" aria-label="Back 2 minutes">‹ 2 min</button>
+      <button id="play" type="button">Play</button>
+      <button id="fwd" type="button" aria-label="Forward 2 minutes">2 min ›</button>
+    </div>
+    <input type="range" id="slider" min="0" max="0" value="0" aria-label="Time of day">
+    <div class="rp-jumps" id="jumps"></div>
+    <small>Sunday 09/20/2026, rebuilt pitch by pitch from ESPN's play-by-play with its real times. Standings and My Team are worked out from every result up to that moment. Box scores show the final line.</small>
+  </div>
+</div>
+
+<script>
+const D = __DATA__;
+const A = __ASSETS__;
+const MIN = 60000;
+const T_ = D.teams;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const fmtDate = d => `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()}`;
+const TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
+const TIMEZ = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+const WD = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
+const WDL = new Intl.DateTimeFormat('en-US', { weekday: 'long' });
+const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+const logo = (tid, cls = '') => { const L = A.logos[tid] || {}; const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark'; const src = (dark && L.logoDark) || L.logo; return src ? `<img class="${cls}" src="${src}" alt="">` : '<span class="lx"></span>'; };
+const head = id => A.heads[id] ? `<img src="${A.heads[id]}" alt="">` : '<span class="hx"></span>';
+const tc = tid => '#' + (T_[tid]?.color || '555555');
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+// Day boundaries in US Eastern (EDT in September).
+const DAY_START = Date.parse(`${D.day.slice(0, 4)}-${D.day.slice(4, 6)}-${D.day.slice(6)}T04:00:00Z`);
+const DAY_END = DAY_START + 24 * 3600e3;
+const TODAY_IDS = new Set(D.games.map(g => g.id));
+
+// ---- prepare games: monotonic play times (substitution notes can carry earlier stamps) ----
+D.games.forEach(g => {
+  let last = 0;
+  g.plays.forEach(p => { const t = Date.parse(p.t) || last; last = Math.max(last, t); p.te = last; });
+  g.startMs = Date.parse(g.start);
+  g.firstMs = g.plays.length ? g.plays[0].te : g.startMs;
+  g.endMs = g.plays.length ? g.plays.at(-1).te : g.startMs;
+  g.athletes = g.athletes || {};
+  const mid7 = g.plays.find(p => p.k === 'end-inning' && p.h === 'M' && p.i === 7);
+  g.stretchMs = mid7 ? mid7.te : null;
+});
+const upto = (P, T) => { let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (P[m].te <= T) lo = m + 1; else hi = m; } return lo; };
+const HIT_RE = /\b(singled|doubled|tripled|homered|hit a (grand slam|home run|inside-the-park))/;
+const NO_AB_RE = /\b(walked|intentionally walked|hit by pitch|sacrifice|catcher's interference)\b/;
+const PITCH_KIND = k => /^ball/.test(k) ? 'ball' : /^(strike|foul)/.test(k) ? 'strike' : 'play';
+const nameOf = (g, id) => g.athletes[id]?.name || '';
+const shortOf = (g, id) => { const a = g.athletes[id]; if (!a) return ''; const n = a.name || ''; return n.split(' ').slice(1).join(' ') || n; };
+
+/** Everything about a game at time T, rebuilt from its plays. */
+function stateAt(g, T) {
+  const P = g.plays, k = upto(P, T);
+  if (k === 0) return { s: 'pre' };
+  const fin = k === P.length && T >= g.endMs + MIN;
+  let outs = 0, balls = 0, strikes = 0, inning = 1, half = 'T', runners = [null, null, null], pitcher = null, batter = null, abStart = 0, lastResult = null, mid = null;
+  let a = 0, h = 0;
+  const runs = { T: [], B: [] }, hits = { T: 0, B: 0 }, errs = { T: 0, B: 0 }; // errs keyed by fielding half
+  const pc = {}, line = {};
+  const bl = id => (line[id] ??= { h: 0, ab: 0 });
+  for (let i = 0; i < k; i++) {
+    const p = P[i];
+    if (p.k === 'start-inning') { inning = p.i; half = p.h; outs = 0; balls = strikes = 0; runners = [null, null, null]; mid = null; runs[half][inning - 1] ??= 0; continue; }
+    if (p.k === 'end-inning') { mid = p.h; outs = 3; runners = [null, null, null]; balls = strikes = 0; continue; }
+    if (p.k === 'start-batterpitcher') { balls = strikes = 0; abStart = i; }
+    if (p.pi) pitcher = p.pi;
+    if (p.ba) batter = p.ba;
+    if (p.st === 'P') { balls = Math.min(p.b ?? balls, 3); strikes = Math.min(p.s ?? strikes, 2); if (p.pi) pc[p.pi] = (pc[p.pi] || 0) + 1; }
+    if (p.k === 'play-result') {
+      const t = (p.x || '').toLowerCase();
+      const ends = P[i + 1]?.k === 'end-batterpitcher';
+      if (ends) { outs = p.o ?? outs; lastResult = p; if (p.ba) { if (HIT_RE.test(t)) { hits[half]++; bl(p.ba).h++; } if (!NO_AB_RE.test(t)) bl(p.ba).ab++; } }
+      else if (t.trim()) lastResult = p;
+      if (/\berror\b/.test(t)) errs[half === 'T' ? 'B' : 'T']++;
+    }
+    if (p.k !== 'end-batterpitcher' || p.r1 || p.r2 || p.r3) runners = [p.r1 || null, p.r2 || null, p.r3 || null];
+    if (typeof p.a === 'number' && p.a > a) { runs.T[inning - 1] = (runs.T[inning - 1] || 0) + (p.a - a); a = p.a; }
+    if (typeof p.hs === 'number' && p.hs > h) { runs.B[inning - 1] = (runs.B[inning - 1] || 0) + (p.hs - h); h = p.hs; }
+  }
+  const pitches = P.slice(abStart, k).filter(p => p.st === 'P');
+  const atBatOver = P.slice(abStart, k).some(p => p.k === 'end-batterpitcher');
+  const label = mid === 'M' ? `Mid ${ord(inning)}` : mid === 'E' ? `End ${ord(inning)}` : `${half === 'T' ? '▲' : '▼'} ${ord(inning)}`;
+  if (fin) {
+    // Final hits come from ESPN's box score.
+    const H = tid => { const bt = g.box[tid]?.batting; if (!bt?.totals) return null; return +bt.totals[bt.labels.indexOf('H')]; };
+    const hA = H(g.away.id), hH = H(g.home.id);
+    if (hA != null) hits.T = hA; if (hH != null) hits.B = hH;
+  }
+  return { s: fin ? 'post' : 'in', k, a, h, inning, half, mid, label, outs: Math.min(outs, 3), balls, strikes, runners, pitcher, batter, pitches, atBatOver,
+           lastResult, runs, hits, errs, pc, line, stretch: !fin && mid === 'M' && inning === 7 };
+}
+
+// ---- standings & records at time T ----
+function recordsAt(T, states) {
+  const R = {};
+  for (const tid in T_) {
+    const res = (D.schedules[tid] || []).filter(e => e.final && Date.parse(e.date) < DAY_START && !TODAY_IDS.has(e.id))
+      .map(e => ({ date: e.date, opp: e.opp, home: e.home, rf: e.rf, ra: e.ra, w: e.rf > e.ra }));
+    R[tid] = { res };
+  }
+  D.games.forEach(g => {
+    const st = states[g.id];
+    if (st.s !== 'post') return;
+    R[g.away.id].res.push({ date: g.start, opp: g.home.id, home: false, rf: st.a, ra: st.h, w: st.a > st.h, today: true });
+    R[g.home.id].res.push({ date: g.start, opp: g.away.id, home: true, rf: st.h, ra: st.a, w: st.h > st.a, today: true });
+  });
+  for (const tid in R) {
+    const r = R[tid], res = r.res.sort((x, y) => x.date.localeCompare(y.date));
+    r.w = res.filter(x => x.w).length; r.l = res.length - r.w;
+    r.pct = r.w + r.l ? r.w / (r.w + r.l) : 0;
+    r.hw = res.filter(x => x.home && x.w).length; r.hl = res.filter(x => x.home && !x.w).length;
+    r.aw = res.filter(x => !x.home && x.w).length; r.al = res.filter(x => !x.home && !x.w).length;
+    r.rd = res.reduce((s, x) => s + x.rf - x.ra, 0);
+    const l10 = res.slice(-10); r.l10 = `${l10.filter(x => x.w).length}-${l10.filter(x => !x.w).length}`;
+    let n = 0; const last = res.at(-1); for (let i = res.length - 1; i >= 0 && res[i].w === last?.w; i--) n++;
+    r.strk = last ? `${last.w ? 'W' : 'L'}${n}` : '';
+  }
+  return R;
+}
+const gb = (lead, r) => ((lead.w - r.w) + (r.l - lead.l)) / 2;
+const fmtGb = x => x === 0 ? '—' : (x < 0 ? '+' : '') + (Math.abs(x) % 1 ? Math.abs(x).toFixed(1) : Math.abs(x));
+const pctS = p => p.toFixed(3).replace(/^0/, '');
+function divisionTables(R) {
+  return D.divisions.map(dv => {
+    const rows = dv.teams.map(id => ({ id, ...R[id] })).sort((x, y) => y.pct - x.pct || y.w - x.w);
+    rows.forEach(r => r.gb = gb(rows[0], r));
+    return { ...dv, rows };
+  });
+}
+function wildCard(R, league, divs) {
+  const leaders = new Set(divs.filter(d => d.league === league).map(d => d.rows[0].id));
+  const leadRows = divs.filter(d => d.league === league).map(d => ({ ...d.rows[0], div: d.name })).sort((x, y) => y.pct - x.pct);
+  const rest = Object.keys(T_).filter(id => T_[id].league === league && !leaders.has(id)).map(id => ({ id, ...R[id] })).sort((x, y) => y.pct - x.pct || y.w - x.w);
+  const third = rest[2];
+  rest.forEach(r => r.gb = gb(third, r));
+  return { leadRows, rest };
+}
+
+// ---- UI state ----
+const games = D.games;
+let view = store.get('diamond-live.view') === 'team' ? 'team' : 'games';
+let fav = store.get('diamond-live.fav') || '21';
+let stLeague = 'NL', stMode = 'div';
+let openId = null, tab = null, scoringOnly = false;
+const steps = [];
+{ const t0 = Math.min(...games.map(g => g.startMs)) - 20 * MIN, t1 = Math.max(...games.map(g => g.endMs)) + 10 * MIN; for (let t = t0; t <= t1; t += 2 * MIN) steps.push(t); }
+let step = 0, timer = null;
+
+let NOW_T = 0;
+function render() {
+  const T = steps[step];
+  NOW_T = T;
+  const states = Object.fromEntries(games.map(g => [g.id, stateAt(g, T)]));
+  const R = recordsAt(T, states);
+  const now = new Date(T);
+  $('updated').textContent = `Replay · ${WD.format(now)} ${fmtDate(now)} · ${TIMEZ.format(now)}`;
+  $('when').textContent = `${WD.format(now)} ${fmtDate(now)} · ${TIMEZ.format(now)}`;
+  $('slider').value = step;
+  document.querySelectorAll('.seg [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === view));
+  renderDays();
+  $('content').innerHTML = view === 'games' ? gamesView(states, R) : teamView(states, R, T);
+  $('rail').innerHTML = standingsPanel(R) + (view === 'games' ? myTeamMini(states, R) : '');
+  if (openId) renderSheet(states[openId], R); else $('sheet').hidden = true;
+  startCanvases();
+}
+
+function renderDays() {
+  const base = new Date(DAY_START + 12 * 3600e3);
+  const btn = (off, label) => { const d = new Date(base); d.setDate(d.getDate() + off); return `<button type="button" ${off ? 'disabled title="The mockup has one day of games"' : 'aria-pressed="true"'}>${label || `${WD.format(d)} ${pad(d.getMonth() + 1)}/${pad(d.getDate())}`}</button>`; };
+  $('days').innerHTML = btn(-7, '« Prev Week') + btn(-1) + btn(0) + btn(1) + btn(7, 'Next Week »') + '<button type="button" aria-pressed="false">Today</button>';
+}
+
+// ---- cards ----
+function miniDiamond(r) {
+  const base = (x, y, on) => `<rect x="${x - 6}" y="${y - 6}" width="12" height="12" transform="rotate(45 ${x} ${y})" fill="${on ? 'var(--clay)' : 'none'}" stroke="${on ? 'var(--clay)' : 'var(--muted)'}" stroke-width="1.6"/>`;
+  return `<svg viewBox="0 0 46 38" aria-label="Runners: ${['first', 'second', 'third'].filter((_, i) => r[i]).join(', ') || 'bases empty'}">${base(23, 9, r[1])}${base(36, 22, r[0])}${base(10, 22, r[2])}</svg>`;
+}
+const dots = (n, max, cls = '') => `<span class="dots ${cls}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+function pitcherLine(g, side) {
+  const p = g[side].probable; if (!p) return 'TBD';
+  return `${esc(shortOf(g, p.id))} <span class="muted num">(${p.stats.W ?? '?'}-${p.stats.L ?? '?'}, ${p.stats.ERA ?? '–'})</span>`;
+}
+function card(g, st, R) {
+  const A_ = g.away.id, H_ = g.home.id;
+  const live = st.s === 'in', post = st.s === 'post';
+  const rec = id => `${R[id].w}-${R[id].l}`;
+  const pill = st.stretch ? `<span class="pill stretch">7th-inning stretch</span>` : live ? `<span class="pill live">${esc(st.label)}</span>`
+    : post ? `<span class="pill final">Final${st.inning > 9 ? `/${st.inning}` : ''}</span>` : NOW_T > g.startMs + 5 * MIN ? `<span class="pill delay">Delayed · was ${TIME.format(g.startMs)}</span>` : `<span class="pill">${TIMEZ.format(g.startMs)}</span>`;
+  const row = (id, runs, lose) => `<div class="tm${lose ? ' lose' : ''}">${logo(id)}<span class="nm"><b>${T_[id].abbr}</b><small>${rec(id)}</small></span><span class="r">${runs ?? ''}</span></div>`;
+  let side = '', foot = '';
+  if (live && !st.stretch) {
+    side = `<div class="mini">${miniDiamond(st.runners)}<span class="cnt">${st.mid ? '' : `${st.balls}-${st.strikes}`}</span>${dots(st.outs, 3)}</div>`;
+    const pitchCount = st.pc[st.pitcher] || 0;
+    foot = `<div class="card-foot">${st.mid ? '' : `<span>P: <b>${esc(shortOf(g, st.pitcher))}</b> (${pitchCount}) · AB: <b>${esc(shortOf(g, st.batter))}</b></span>`}${st.lastResult ? `<span class="last">${esc(st.lastResult.x)}</span>` : ''}</div>`;
+  } else if (st.stretch) {
+    foot = `<canvas class="strip" data-stretch="${g.id}" data-mode="strip" aria-label="Seventh-inning stretch animation"></canvas>`;
+  } else if (post) {
+    const d = g.decisions, nm = x => x ? esc(shortOf(g, x.id)) : '';
+    foot = `<div class="card-foot"><span>W: <b>${nm(d.winningPitcher)}</b> · L: <b>${nm(d.losingPitcher)}</b>${d.savingPitcher ? ` · S: <b>${nm(d.savingPitcher)}</b>` : ''}</span><span class="lsmini">R ${st.a}-${st.h} · H ${st.hits.T}-${st.hits.B} · E ${st.errs.T}-${st.errs.B}</span></div>`;
+  } else {
+    const o = g.odds;
+    foot = `<div class="card-foot"><span>${pitcherLine(g, 'away')}</span><span>${pitcherLine(g, 'home')}</span>${o?.details ? `<span>${esc(o.details)} · O/U ${o.ou}</span>` : ''}</div>`;
+  }
+  return `<button type="button" class="card${live ? ' is-live' : ''}${A_ === fav || H_ === fav ? ' mine' : ''}" data-g="${g.id}">
+    <div class="card-top">${pill}<span class="tv">${esc((g.tv || []).slice(0, 2).join(' · '))}</span></div>
+    <div class="card-body"><div class="rows">${row(A_, st.s === 'pre' ? '' : st.a, post && st.a < st.h)}${row(H_, st.s === 'pre' ? '' : st.h, post && st.h < st.a)}</div>${side}</div>
+    ${foot}</button>`;
+}
+
+function gamesView(states, R) {
+  const mine = games.filter(g => g.away.id === fav || g.home.id === fav);
+  const by = s => games.filter(g => states[g.id].s === s && !mine.includes(g));
+  const liveN = games.filter(g => states[g.id].s === 'in').length;
+  const grp = (title, list) => list.length ? `<section class="group"><h2>${title} <span class="ct">${list.length}</span></h2><div class="grid">${list.map(g => card(g, states[g.id], R)).join('')}</div></section>` : '';
+  const d = new Date(DAY_START + 12 * 3600e3);
+  return `<div class="dayhead"><h1>${WDL.format(d)} · ${fmtDate(d)}</h1><span class="muted">${games.length} games${liveN ? ` · ${liveN} live` : ''}</span></div>
+    ${grp('My Team', mine)}${grp('Live', by('in'))}${grp('Upcoming', by('pre'))}${grp('Final', by('post').reverse())}`;
+}
+
+// ---- rail ----
+function standingsPanel(R) {
+  const divs = divisionTables(R);
+  const lg = stLeague;
+  let body = '';
+  if (stMode === 'div') {
+    body = `<table class="st"><thead><tr><th>Team</th><th>W</th><th>L</th><th>PCT</th><th>GB</th><th>L10</th><th>STRK</th></tr></thead><tbody>` +
+      divs.filter(d => d.league === lg).map(d => `<tr class="div-h"><td colspan="7">${d.name.replace(/^(AL|NL) /, '')}</td></tr>` +
+        d.rows.map(r => `<tr class="${r.id === fav ? 'fav' : ''}"><td class="tn">${logo(r.id)}${T_[r.id].abbr}</td><td>${r.w}</td><td>${r.l}</td><td>${pctS(r.pct)}</td><td>${fmtGb(r.gb)}</td><td>${r.l10}</td><td>${r.strk}</td></tr>`).join('')).join('') + `</tbody></table>`;
+  } else {
+    const wc = wildCard(R, lg, divs);
+    body = `<table class="st"><thead><tr><th>Team</th><th>W</th><th>L</th><th>PCT</th><th>WCGB</th><th>L10</th></tr></thead><tbody>
+      <tr class="div-h"><td colspan="6">Division leaders</td></tr>` +
+      wc.leadRows.map(r => `<tr class="${r.id === fav ? 'fav' : ''}"><td class="tn">${logo(r.id)}${T_[r.id].abbr}</td><td>${r.w}</td><td>${r.l}</td><td>${pctS(r.pct)}</td><td class="muted">${r.div.replace(/^(AL|NL) /, '')}</td><td>${r.l10}</td></tr>`).join('') +
+      `<tr class="div-h"><td colspan="6">Wild card</td></tr>` +
+      wc.rest.slice(0, 8).map((r, i) => `<tr class="${r.id === fav ? 'fav ' : ''}${i === 2 ? 'cutline' : ''}"><td class="tn">${logo(r.id)}${T_[r.id].abbr}</td><td>${r.w}</td><td>${r.l}</td><td>${pctS(r.pct)}</td><td>${fmtGb(r.gb)}</td><td>${r.l10}</td></tr>`).join('') + `</tbody></table>`;
+  }
+  return `<section class="panel"><div class="panel-h"><h3>Standings</h3><span class="muted" style="font-size:12px">As of this moment</span></div>
+    <div class="st-tabs"><div class="seg" role="group" aria-label="League">${['AL', 'NL'].map(l => `<button type="button" data-lg="${l}" aria-pressed="${l === lg}">${l}</button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="Table">${[['div', 'Division'], ['wc', 'Wild Card']].map(([k, l]) => `<button type="button" data-sm="${k}" aria-pressed="${k === stMode}">${l}</button>`).join('')}</div></div>
+    ${body}<p class="note" style="padding-top:8px">${stMode === 'wc' ? 'Top three wild cards make the playoffs; the dashed line is the cut.' : 'Finished games update the table the moment they end.'}</p></section>`;
+}
+
+function divRank(R, id) {
+  const d = divisionTables(R).find(x => x.teams.includes(id));
+  const i = d.rows.findIndex(r => r.id === id);
+  return { d, i, row: d.rows[i] };
+}
+function myTeamMini(states, R) {
+  const t = T_[fav], r = R[fav], { d, i, row } = divRank(R, fav);
+  const g = games.find(x => x.away.id === fav || x.home.id === fav);
+  let today = 'No game today';
+  if (g) {
+    const st = states[g.id], opp = g.away.id === fav ? g.home.id : g.away.id, at = g.away.id === fav ? '@' : 'vs';
+    today = st.s === 'pre' ? `${at} ${T_[opp].abbr}, ${TIMEZ.format(g.startMs)}` : st.s === 'in' ? `${at} ${T_[opp].abbr}: ${g.away.id === fav ? st.a : st.h}-${g.away.id === fav ? st.h : st.a}, ${st.label}`
+      : `${(g.away.id === fav ? st.a > st.h : st.h > st.a) ? 'Won' : 'Lost'} ${Math.max(st.a, st.h)}-${Math.min(st.a, st.h)} ${at} ${T_[opp].abbr}`;
+  }
+  return `<section class="panel"><div class="panel-h"><h3>My Team</h3><button type="button" class="seg" style="padding:3px 10px;background:var(--surface)" data-v="team">Open</button></div>
+    <div class="mysum"><div class="tm" style="grid-template-columns:30px 1fr auto">${logo(fav)}<span class="nm"><b>${esc(t.name)}</b></span><b class="num">${r.w}-${r.l}</b></div>
+    <div class="line"><span class="muted">${d.name}</span><span>${ord(i + 1)}${i ? `, ${fmtGb(row.gb)} GB` : ''}</span></div>
+    <div class="line"><span class="muted">Streak · Last 10</span><span>${r.strk} · ${r.l10}</span></div>
+    <div class="line"><span class="muted">Today</span><span>${esc(today)}</span></div></div></section>`;
+}
+
+// ---- My Team view ----
+function teamView(states, R, T) {
+  const t = T_[fav], r = R[fav], { d, i, row } = divRank(R, fav);
+  const divs = divisionTables(R), wc = wildCard(R, t.league, divs);
+  const wci = wc.rest.findIndex(x => x.id === fav);
+  const wcText = i === 0 ? 'Division lead' : wci < 3 ? `WC${wci + 1}` : `${fmtGb(wc.rest[wci].gb)} GB`;
+  const g = games.find(x => x.away.id === fav || x.home.id === fav);
+  const last10 = r.res.slice(-10).reverse();
+  const nextG = (D.schedules[fav] || []).filter(e => Date.parse(e.date) >= DAY_END).slice(0, 6);
+  const bg = `linear-gradient(120deg, ${tc(fav)} 0%, color-mix(in srgb, ${tc(fav)} 70%, #000) 100%)`;
+  return `<div class="teamband" style="background:${bg}">
+      <div class="tb-top">${logo(fav)}<div><h2>${esc(t.name)}</h2><div class="sub2">${esc(d.name)} · ${ord(i + 1)} place${i ? `, ${fmtGb(row.gb)} games back` : ''}</div></div>
+      <select id="favsel" aria-label="Pick your team">${Object.values(T_).sort((x, y) => x.name.localeCompare(y.name)).map(x => `<option value="${x.id}" ${x.id === fav ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+      <div class="tiles">
+        <div class="tile"><span>Record</span><b>${r.w}-${r.l}</b></div>
+        <div class="tile"><span>Wild card</span><b>${wcText}</b></div>
+        <div class="tile"><span>Streak</span><b>${r.strk}</b></div>
+        <div class="tile"><span>Last 10</span><b>${r.l10}</b></div>
+        <div class="tile"><span>Home</span><b>${r.hw}-${r.hl}</b></div>
+        <div class="tile"><span>Road</span><b>${r.aw}-${r.al}</b></div>
+        <div class="tile"><span>Run diff</span><b>${r.rd > 0 ? '+' : ''}${r.rd}</b></div>
+      </div></div>
+    <div class="mt-grid">
+      <section class="panel"><div class="panel-h"><h3>Today</h3></div><div style="padding:0 14px 14px">${g ? card(g, states[g.id], R) : '<p class="muted">No game today.</p>'}</div></section>
+      <section class="panel"><div class="panel-h"><h3>Last 10</h3><span class="muted">${r.l10}</span></div><ul class="reslist">${last10.map(x => `<li><span class="muted">${WD.format(new Date(x.date))} ${pad(new Date(x.date).getMonth() + 1)}/${pad(new Date(x.date).getDate())}</span>${logo(x.opp)}<span>${x.home ? 'vs' : '@'} ${T_[x.opp].abbr}</span><span><span class="wl ${x.w ? 'w' : 'l'}">${x.w ? 'W' : 'L'}</span> ${x.rf}-${x.ra}</span></li>`).join('')}</ul></section>
+      <section class="panel"><div class="panel-h"><h3>Next games</h3></div><ul class="reslist">${nextG.map(x => `<li><span class="muted">${WD.format(new Date(x.date))} ${pad(new Date(x.date).getMonth() + 1)}/${pad(new Date(x.date).getDate())}</span>${logo(x.opp)}<span>${x.home ? 'vs' : '@'} ${T_[x.opp].abbr}</span><span class="muted">${TIME.format(new Date(x.date))}</span></li>`).join('') || '<li><span class="muted">Season over</span></li>'}</ul></section>
+    </div>`;
+}
+
+// ---- game detail sheet ----
+function renderSheet(st, R) {
+  const g = games.find(x => x.id === openId);
+  const A_ = g.away.id, H_ = g.home.id;
+  const tabs = st.s === 'pre' ? [['preview', 'Preview']] : [['game', st.s === 'post' ? 'Summary' : 'Live'], ['pbp', 'Play-by-play'], ['box', 'Box score'], ['preview', 'Preview']];
+  if (!tabs.some(([k]) => k === tab)) tab = tabs[0][0];
+  const team = (id, cls, runs) => `<div class="sh-team ${cls}">${logo(id)}<div><div class="tn">${esc(T_[id].short)}</div><div class="tr">${R[id].w}-${R[id].l}</div></div><div class="big">${st.s === 'pre' ? '' : runs}</div></div>`;
+  const pill = st.stretch ? '<span class="pill stretch">7th-inning stretch</span>' : st.s === 'in' ? `<span class="pill live">${esc(st.label)}</span>` : st.s === 'post' ? `<span class="pill">Final</span>` : NOW_T > g.startMs + 5 * MIN ? `<span class="pill">Delayed · was ${TIME.format(g.startMs)}</span>` : `<span class="pill">${TIMEZ.format(g.startMs)}</span>`;
+  let body = '';
+  if (tab === 'preview') body = previewTab(g, R);
+  else if (tab === 'pbp') body = pbpTab(g, st);
+  else if (tab === 'box') body = boxTab(g, st);
+  else body = gameTab(g, st);
+  $('sheet').innerHTML = `<div class="sheet-in" role="dialog" aria-modal="true" aria-label="${esc(T_[A_].name)} at ${esc(T_[H_].name)}">
+    <div class="sh-head"><button type="button" class="sh-close" data-close>Close</button>
+      <div class="sh-score">${team(A_, 'away', st.a)}<div class="sh-mid">${pill}<span class="sh-meta">${esc(g.venue || '')}</span></div>${team(H_, 'home', st.h)}</div></div>
+    <div class="sh-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === tab}">${l}</button>`).join('')}</div>
+    <div class="sh-body">${body}</div></div>`;
+  $('sheet').hidden = false;
+}
+
+function lineScore(g, st) {
+  const n = Math.max(9, st.inning || 9);
+  const cell = (half, i) => {
+    const v = st.runs[half][i];
+    const cur = st.s === 'in' && !st.mid && st.inning === i + 1 && st.half === half;
+    if (v == null) return `<td${cur ? ' class="cur"' : ''}>${st.s === 'post' && half === 'B' && i === 8 ? 'X' : ''}</td>`;
+    return `<td${cur ? ' class="cur"' : ''}>${v}</td>`;
+  };
+  const row = (id, half, r, hh, e) => `<tr><td>${logo(id)}<b>${T_[id].abbr}</b></td>${Array.from({ length: n }, (_, i) => cell(half, i)).join('')}<td class="tot">${r}</td><td class="tot">${hh}</td><td class="tot">${e}</td></tr>`;
+  return `<div class="box"><h3>Line score${st.s === 'in' ? '<small>Hits and errors are counted from the play-by-play while a game is on</small>' : ''}</h3><div class="ls-wrap"><table class="ls"><thead><tr><th></th>${Array.from({ length: n }, (_, i) => `<th>${i + 1}</th>`).join('')}<th class="tot">R</th><th class="tot">H</th><th class="tot">E</th></tr></thead><tbody>
+    ${row(g.away.id, 'T', st.a, st.hits.T, st.errs.T)}${row(g.home.id, 'B', st.h, st.hits.B, st.errs.B)}</tbody></table></div></div>`;
+}
+
+function bigField(g, st) {
+  // Diamond with runners' names; batter at home, pitcher on the mound.
+  const r = st.runners, nm = id => id ? esc(shortOf(g, id)) : '';
+  const base = (x, y, on, label, anchor, dx, dy) => `<rect x="${x - 9}" y="${y - 9}" width="18" height="18" transform="rotate(45 ${x} ${y})" fill="${on ? 'var(--clay)' : 'var(--surface)'}" stroke="${on ? 'var(--clay)' : 'var(--muted)'}" stroke-width="2"/>${on ? `<text x="${x + dx}" y="${y + dy}" text-anchor="${anchor}" style="fill:var(--ink);font-size:13px;font-weight:600">${label}</text>` : ''}`;
+  return `<svg viewBox="0 0 260 200" role="img" aria-label="Bases">
+    <path d="M130 190 L20 80 A156 156 0 0 1 240 80 Z" fill="var(--grass)" opacity=".22"/>
+    <path d="M130 186 L70 126 L130 66 L190 126 Z" fill="var(--dirt)" opacity=".35"/>
+    <circle cx="130" cy="128" r="9" fill="var(--dirt)" opacity=".7"/>
+    ${base(190, 126, r[0], nm(r[0]), 'middle', 0, 28)}${base(130, 66, r[1], nm(r[1]), 'middle', 0, -16)}${base(70, 126, r[2], nm(r[2]), 'middle', 0, 28)}
+    <path d="M122 182 L138 182 L138 188 L130 194 L122 188 Z" fill="var(--surface)" stroke="var(--muted)" stroke-width="1.5"/>
+    ${st.mid ? '' : `<text x="130" y="122" text-anchor="middle" style="fill:var(--muted);font-size:11px">${nm(st.pitcher)}</text><text x="152" y="196" style="fill:var(--ink);font-size:12px;font-weight:600">${nm(st.batter)}</text>`}
+  </svg>`;
+}
+
+function zone(st) {
+  // Catcher's view. ESPN's pitch coordinates: called strikes fell within about x 86–149, y 148–196 (checked on this day's data).
+  const X = x => (x - 40) * 1.1, Y = y => (y - 90) * 1.1;
+  const pts = st.pitches.filter(p => p.px != null).map((p, i) => {
+    const kind = PITCH_KIND(p.k);
+    return `<g><circle cx="${X(p.px)}" cy="${Y(p.py)}" r="9" class="k-${kind}" style="fill:var(--${kind === 'ball' ? 'ball' : kind === 'strike' ? 'strike' : 'inplay'})" stroke="var(--surface)" stroke-width="1.5"/><text x="${X(p.px)}" y="${Y(p.py) + 4}" text-anchor="middle" style="fill:#fff;font-size:10px;font-weight:700">${i + 1}</text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 172 190" role="img" aria-label="Pitch locations"><rect x="${X(88)}" y="${Y(147)}" width="${(146 - 88) * 1.1}" height="${(198 - 147) * 1.1}" fill="none" stroke="var(--muted)" stroke-width="1.5"/>
+    ${[1, 2].map(i => `<line x1="${X(88 + (146 - 88) * i / 3)}" y1="${Y(147)}" x2="${X(88 + (146 - 88) * i / 3)}" y2="${Y(198)}" stroke="var(--line)"/><line x1="${X(88)}" y1="${Y(147 + (198 - 147) * i / 3)}" x2="${X(146)}" y2="${Y(147 + (198 - 147) * i / 3)}" stroke="var(--line)"/>`).join('')}
+    <path d="M${X(104)} 178 L${X(130)} 178 L${X(130)} 183 L${X(117)} 188 L${X(104)} 183 Z" fill="var(--surface-2)" stroke="var(--muted)"/>${pts}</svg>`;
+}
+
+function wpChart(g, st) {
+  const P = g.plays, k = st.k, W = 600, H = 150;
+  const pts = []; for (let i = 0; i < k; i++) { const w = g.wp[P[i].id]; if (w != null) pts.push([i, w]); }
+  if (pts.length < 2) return '';
+  const x = i => 30 + (i / Math.max(1, P.length - 1)) * (W - 40), y = w => 10 + (1 - w) * (H - 30);
+  const d = pts.map(([i, w], j) => `${j ? 'L' : 'M'}${x(i).toFixed(1)} ${y(w).toFixed(1)}`).join(' ');
+  const ticks = P.map((p, i) => p.k === 'start-inning' && p.h === 'T' ? [i, p.i] : null).filter(Boolean);
+  const lastW = pts.at(-1)[1];
+  return `<div class="box chart"><h3>Win probability <small>${esc(T_[g.home.id].abbr)} ${Math.round(lastW * 100)}% · ${esc(T_[g.away.id].abbr)} ${Math.round((1 - lastW) * 100)}%</small></h3>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Win probability over the game">
+      <rect x="30" y="10" width="${W - 40}" height="${(H - 30) / 2}" fill="${tc(g.home.id)}" opacity=".08"/><rect x="30" y="${10 + (H - 30) / 2}" width="${W - 40}" height="${(H - 30) / 2}" fill="${tc(g.away.id)}" opacity=".08"/>
+      <line x1="30" x2="${W - 10}" y1="${y(.5)}" y2="${y(.5)}" stroke="var(--line)" stroke-dasharray="3 3"/>
+      <text x="26" y="${y(1) + 4}" text-anchor="end">${T_[g.home.id].abbr}</text><text x="26" y="${y(0) + 2}" text-anchor="end">${T_[g.away.id].abbr}</text><text x="26" y="${y(.5) + 3}" text-anchor="end">50%</text>
+      ${ticks.map(([i, n]) => `<line x1="${x(i)}" x2="${x(i)}" y1="10" y2="${H - 20}" stroke="var(--line)"/><text x="${x(i) + 3}" y="${H - 6}">${n}</text>`).join('')}
+      <path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="${x(pts.at(-1)[0])}" cy="${y(lastW)}" r="4" fill="var(--clay)"/>
+    </svg></div>`;
+}
+
+function spray(g, st) {
+  const P = g.plays.slice(0, st.k).filter(p => p.hx != null && p.st === 'P');
+  if (!P.length) return '';
+  const res = i => { for (let j = i + 1; j < Math.min(i + 3, g.plays.length); j++) if (g.plays[j].k === 'play-result') return g.plays[j].x || ''; return ''; };
+  const idx = new Map(g.plays.map((p, i) => [p, i]));
+  // Home plate near (125, 200) in ESPN's hit coordinates.
+  const pts = P.map(p => {
+    const hit = /^(single|double|triple|home-run)/.test(p.k);
+    const col = tc(p.h === 'T' ? g.away.id : g.home.id);
+    return `<circle cx="${p.hx}" cy="${p.hy}" r="${hit ? 5 : 4}" fill="${hit ? col : 'var(--surface)'}" stroke="${col}" stroke-width="2"><title>${esc(res(idx.get(p)))}</title></circle>`;
+  }).join('');
+  return `<div class="box chart"><h3>Balls in play <small>Filled: hits · Open: outs and errors</small></h3>
+    <svg viewBox="0 0 250 215" role="img" aria-label="Where balls were hit">
+      <path d="M125 205 L20 100 A150 150 0 0 1 230 100 Z" fill="var(--grass)" opacity=".18" stroke="var(--line)"/>
+      <path d="M125 205 L95 175 L125 145 L155 175 Z" fill="var(--dirt)" opacity=".3"/>${pts}
+      <g style="font-size:9px">${[g.away.id, g.home.id].map((id, i) => `<circle cx="${12 + i * 60}" cy="208" r="4" fill="${tc(id)}"/><text x="${19 + i * 60}" y="211">${T_[id].abbr}</text>`).join('')}</g></svg></div>`;
+}
+
+function gameTab(g, st) {
+  const parts = [];
+  if (st.stretch) parts.push(`<div class="box"><h3>Seventh-inning stretch <small>${esc(T_[g.home.id].name)} fans on their feet</small></h3><canvas class="full" data-stretch="${g.id}" data-mode="full" aria-label="Seventh-inning stretch animation"></canvas></div>`);
+  if (st.s === 'in' && !st.mid) {
+    const pa = st.pitcher, ba = st.batter, bl = st.line[ba] || { h: 0, ab: 0 };
+    const pitchList = st.pitches.map((p, i) => { const kind = PITCH_KIND(p.k); return `<li><span class="pn k-${kind}">${i + 1}</span><span>${esc((p.x || '').replace(/^Pitch \d+ : /, ''))}</span><span class="muted">${p.ptn ? esc(p.ptn) : ''}${p.mph ? ` · ${p.mph} mph` : ''}</span></li>`; }).join('');
+    parts.push(`<div class="box"><h3>At bat <small>${esc(st.label)} · ${st.outs} out${st.outs === 1 ? '' : 's'}</small></h3>
+      <div class="atbat"><div class="field">${bigField(g, st)}</div>
+      <div class="who">
+        <div class="person">${head(ba)}<div><span class="lbl">Batting</span><b>${esc(nameOf(g, ba))}</b><small>${bl.h}-for-${bl.ab} today</small></div></div>
+        <div class="person">${head(pa)}<div><span class="lbl">Pitching</span><b>${esc(nameOf(g, pa))}</b><small>${st.pc[pa] || 0} pitches</small></div></div>
+        <div class="countbig"><span>B</span>${dots(st.balls, 3, 'b')}<span>S</span>${dots(st.strikes, 2, 's')}<span>O</span>${dots(st.outs, 3, 'o')}</div>
+        ${st.lastResult ? `<div class="lastplay"><b>Last play</b>${esc(st.lastResult.x)}</div>` : ''}
+      </div></div>
+      <div class="zone-wrap" style="margin-top:12px">${zone(st)}<div><ol class="pitches">${pitchList || '<li><span></span><span class="muted">No pitches yet this at-bat</span><span></span></li>'}</ol>
+        <div class="legend"><span><i style="background:var(--ball)"></i>Ball</span><span><i style="background:var(--strike)"></i>Strike / foul</span><span><i style="background:var(--inplay)"></i>In play</span></div>
+        <p class="muted" style="font-size:12px;margin:6px 0 0">Catcher’s view. The zone box is approximate.</p></div></div></div>`);
+  } else if (st.s === 'in' && st.mid && !st.stretch) {
+    parts.push(`<div class="box"><h3>${esc(st.label)}</h3><p class="muted" style="margin:0">Between innings. ${st.lastResult ? esc(st.lastResult.x) : ''}</p></div>`);
+  }
+  if (st.s === 'post') {
+    const d = g.decisions, pl = (lbl, x) => x ? `<div class="person">${head(x.id)}<div><span class="lbl">${lbl}</span><b>${esc(nameOf(g, x.id))}</b><small>${x.stats.W != null ? `${x.stats.W}-${x.stats.L}` : ''}${x.stats.ERA ? `, ${x.stats.ERA} ERA` : ''}${x.stats.SV && lbl === 'Save' ? ` · ${x.stats.SV} SV` : ''}</small></div></div>` : '';
+    parts.push(`<div class="box"><h3>Decisions <small>${esc(g.venue || '')}${g.attendance ? ` · ${g.attendance.toLocaleString('en-US')} fans` : ''}</small></h3><div class="prob" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${pl('Win', d.winningPitcher)}${pl('Loss', d.losingPitcher)}${pl('Save', d.savingPitcher)}</div></div>`);
+  }
+  parts.push(lineScore(g, st));
+  parts.push(`<div class="two">${wpChart(g, st)}${spray(g, st)}</div>`);
+  const scoring = g.plays.slice(0, st.k).filter(p => p.k === 'play-result' && p.sc);
+  if (scoring.length) parts.push(`<div class="box"><h3>Scoring plays</h3><div class="half"><ul>${scoring.slice().reverse().map(p => `<li class="scored"><span><b>${p.h === 'T' ? '▲' : '▼'}${p.i}</b> ${esc(p.x)}</span><span class="sc">${T_[g.away.id].abbr} ${p.a} – ${p.hs} ${T_[g.home.id].abbr}</span></li>`).join('')}</ul></div></div>`);
+  return parts.join('');
+}
+
+function pbpTab(g, st) {
+  const P = g.plays.slice(0, st.k);
+  const halves = [];
+  let cur = null;
+  P.forEach((p, i) => {
+    if (p.k === 'start-inning') { cur = { h: p.h, i: p.i, items: [] }; halves.push(cur); return; }
+    if (!cur || p.k !== 'play-result' || !(p.x || '').trim()) return;
+    if (scoringOnly && !p.sc) return;
+    cur.items.push(p);
+  });
+  const list = halves.filter(x => x.items.length).reverse();
+  return `<div class="box"><div class="pbp-tools"><div class="seg" role="group" aria-label="Plays"><button type="button" data-so="0" aria-pressed="${!scoringOnly}">All plays</button><button type="button" data-so="1" aria-pressed="${scoringOnly}">Scoring</button></div><span class="muted" style="font-size:12px">Newest first</span></div>
+    ${list.map(hf => { const runs = hf.items.reduce((s, p) => s + (p.sv || 0), 0); return `<div class="half"><h4>${hf.h === 'T' ? 'Top' : 'Bottom'} ${ord(hf.i)} · ${T_[hf.h === 'T' ? g.away.id : g.home.id].abbr} batting<small>${runs ? `${runs} run${runs > 1 ? 's' : ''}` : ''}</small></h4><ul>${hf.items.slice().reverse().map(p => `<li class="${p.sc ? 'scored' : ''}"><span>${esc(p.x)}</span><span class="sc">${p.a}-${p.hs}</span></li>`).join('')}</ul></div>`; }).join('') || '<p class="muted">No plays yet.</p>'}</div>`;
+}
+
+function boxTab(g, st) {
+  const team = tid => {
+    const bx = g.box[tid] || {};
+    const bt = bx.batting, pt = bx.pitching;
+    const keepB = ['AB', 'R', 'H', 'RBI', 'BB', 'K', 'AVG'], keepP = ['IP', 'H', 'R', 'ER', 'BB', 'K', 'PC-ST', 'ERA'];
+    const tbl = (blk, keep, kind) => {
+      if (!blk) return '';
+      const ix = keep.map(k => blk.labels.indexOf(k));
+      const rows = blk.rows.map(r => `<tr class="${kind === 'b' && r.sub ? 'sub' : ''}"><td class="pl">${esc(shortOf(g, r.id) || nameOf(g, r.id))}<small>${esc(g.athletes[r.id]?.pos || '')}</small></td>${ix.map(i => `<td>${i < 0 ? '' : esc(r.stats[i] ?? '')}</td>`).join('')}</tr>`).join('');
+      const tot = blk.totals ? `<tr class="tot"><td>Team</td>${ix.map(i => `<td>${i < 0 || !blk.totals[i] ? '' : esc(blk.totals[i])}</td>`).join('')}</tr>` : '';
+      return `<div class="bx"><table class="bxt"><thead><tr><th>${kind === 'b' ? 'Batters' : 'Pitchers'}</th>${keep.map(k => `<th>${k}</th>`).join('')}</tr></thead><tbody>${rows}${tot}</tbody></table></div>`;
+    };
+    return `<div class="box"><h3><span style="display:flex;align-items:center;gap:8px">${logo(tid)}${esc(T_[tid].name)}</span></h3>${tbl(bt, keepB, 'b')}<div style="height:10px"></div>${tbl(pt, keepP, 'p')}</div>`;
+  };
+  return `${st.s !== 'post' ? '<p class="muted" style="margin:0">Mockup: this is the final box score. The app shows ESPN’s box score as the game goes.</p>' : ''}${team(g.away.id)}${team(g.home.id)}`;
+}
+
+function previewTab(g, R) {
+  const prob = side => { const p = g[side].probable, id = g[side].id; return `<div class="person">${p ? head(p.id) : '<span class="hx"></span>'}<div><span class="lbl">${T_[id].abbr} starter</span><b>${p ? esc(nameOf(g, p.id)) : 'TBD'}</b><small>${p ? `${p.stats.W ?? '?'}-${p.stats.L ?? '?'} · ${p.stats.ERA ?? '–'} ERA` : ''}</small></div></div>`; };
+  const o = g.odds;
+  let odds = '';
+  if (o && o.awayML != null && o.homeML != null) {
+    const imp = m => m < 0 ? -m / (-m + 100) : 100 / (m + 100);
+    const ia = imp(o.awayML), ih = imp(o.homeML), pa = ia / (ia + ih), ph = 1 - pa;
+    const ml = m => (m > 0 ? '+' : '') + m;
+    odds = `<div class="box"><h3>Odds <small>${esc(o.provider || '')}</small></h3>
+      <div class="oddsbar"><div style="width:${pa * 100}%;background:${tc(g.away.id)}">${T_[g.away.id].abbr} ${Math.round(pa * 100)}%</div><div style="width:${ph * 100}%;background:${tc(g.home.id)}">${T_[g.home.id].abbr} ${Math.round(ph * 100)}%</div></div>
+      <dl class="kv"><dt>Moneyline</dt><dd>${T_[g.away.id].abbr} ${ml(o.awayML)} · ${T_[g.home.id].abbr} ${ml(o.homeML)}</dd><dt>Run line</dt><dd>${esc(o.details || '')}</dd><dt>Over/under</dt><dd>${o.ou ?? '–'} runs</dd></dl>
+      <p class="muted" style="font-size:12px;margin:8px 0 0">Win chances from the moneyline, with the bookmaker’s margin taken out.</p></div>`;
+  }
+  return `<div class="box"><h3>Probable pitchers</h3><div class="prob">${prob('away')}${prob('home')}</div></div>${odds}
+    <div class="box"><h3>Game info</h3><dl class="kv"><dt>First pitch</dt><dd>${WD.format(g.startMs)} ${TIMEZ.format(g.startMs)}</dd><dt>Ballpark</dt><dd>${esc(g.venue || '')}${g.city ? `, ${esc(g.city)}` : ''}</dd><dt>TV</dt><dd>${esc((g.tv || []).join(', '))}</dd>
+      <dt>Records</dt><dd>${T_[g.away.id].abbr} ${R[g.away.id].w}-${R[g.away.id].l} (${R[g.away.id].aw}-${R[g.away.id].al} road) · ${T_[g.home.id].abbr} ${R[g.home.id].w}-${R[g.home.id].l} (${R[g.home.id].hw}-${R[g.home.id].hl} home)</dd></dl></div>`;
+}
+
+// ---- seventh-inning stretch (canvas) ----
+const imgCache = {};
+const logoImg = tid => { const src = A.logos[tid]?.logo; if (!src) return null; if (!imgCache[tid]) { const im = new Image(); im.src = src; imgCache[tid] = im; } return imgCache[tid]; };
+const hex = h => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+const mix = (h, k, to = [0, 0, 0]) => { const c = hex(h); return `rgb(${c.map((v, i) => Math.round(v + (to[i] - v) * k)).join(',')})`; };
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function drawStretch(cv, t) {
+  const g = games.find(x => x.id === cv.dataset.stretch); if (!g) return;
+  const full = cv.dataset.mode === 'full';
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const team = T_[g.home.id], p1 = team.color || '1a3366', p2 = team.alt || 'cccccc';
+  // dusk sky into the stands
+  const sky = c.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#0b1430'); sky.addColorStop(1, mix(p1, .55));
+  c.fillStyle = sky; c.fillRect(0, 0, W, H);
+  // light towers
+  if (full) for (const lx of [W * .08, W * .92]) { c.fillStyle = 'rgba(255,244,200,.9)'; c.fillRect(lx - 14, 14, 28, 8); const glow = c.createRadialGradient(lx, 18, 2, lx, 18, 60); glow.addColorStop(0, 'rgba(255,240,190,.35)'); glow.addColorStop(1, 'rgba(255,240,190,0)'); c.fillStyle = glow; c.fillRect(lx - 60, 0, 120, 80); }
+  // scoreboard
+  if (full) {
+    const bw = Math.min(360, W * .6), bx = (W - bw) / 2, by = 16, bh = 70;
+    c.fillStyle = '#0a0f1a'; c.fillRect(bx, by, bw, bh);
+    for (let i = 0; i < 40; i++) { const on = (Math.floor(t * 6) + i) % 4 === 0; c.fillStyle = on ? '#ffd966' : '#5a4a1a'; const per = (bw * 2 + bh * 2) / 40, s = i * per; let x, y; if (s < bw) { x = bx + s; y = by; } else if (s < bw + bh) { x = bx + bw; y = by + s - bw; } else if (s < bw * 2 + bh) { x = bx + bw - (s - bw - bh); y = by + bh; } else { x = bx; y = by + bh - (s - bw * 2 - bh); } c.beginPath(); c.arc(x, y, 2.2, 0, 7); c.fill(); }
+    const im = logoImg(g.home.id);
+    if (im?.complete) { c.save(); c.beginPath(); c.arc(bx + 38, by + bh / 2, 24, 0, 7); c.fillStyle = '#fff'; c.fill(); c.clip(); c.drawImage(im, bx + 16, by + bh / 2 - 22, 44, 44); c.restore(); }
+    c.fillStyle = '#ffd966'; c.font = '700 26px "Barlow Condensed", sans-serif'; c.textBaseline = 'middle'; c.fillText('7TH INNING STRETCH', bx + 72, by + bh / 2 - 8);
+    c.fillStyle = '#cfd8ea'; c.font = '600 13px "Barlow", sans-serif'; c.fillText(`${team.short.toUpperCase()} FANS ON THEIR FEET`, bx + 72, by + bh / 2 + 16);
+  } else {
+    c.fillStyle = '#ffd966'; c.font = '700 15px "Barlow Condensed", sans-serif'; c.textBaseline = 'middle'; c.fillText('7TH-INNING STRETCH', 10, H / 2);
+  }
+  // crowd rows: a wave rolls left to right; each fan rises and raises arms as it passes
+  const rows = full ? 4 : 1, top = full ? H * .52 : 4, rowH = full ? (H - top) / rows : H - 4;
+  const startX = full ? 0 : 150;
+  for (let r = 0; r < rows; r++) {
+    const y0 = top + r * rowH + rowH * .85;
+    c.fillStyle = r % 2 ? mix(p1, .35) : mix(p2, .45); c.fillRect(startX, top + r * rowH + rowH * .55, W - startX, rowH * .45);
+    const step_ = full ? 18 : 13, s = full ? 1 : .7;
+    for (let x = startX + 8 + (r % 2) * step_ / 2; x < W - 4; x += step_) {
+      const wave = reduced ? .6 : Math.max(0, Math.sin(t * 2.2 - x * .018 - r * .5));
+      const bob = reduced ? 0 : Math.sin(t * 5 + x) * .6;
+      const rise = (wave * 9 + bob) * s;
+      const shirt = (Math.floor(x / step_) + r) % 3 ? '#' + p1 : '#' + p2;
+      c.fillStyle = shirt; c.fillRect(x - 5 * s, y0 - 14 * s - rise, 10 * s, 14 * s);
+      c.fillStyle = ['#f1c9a5', '#c68f62', '#8d5a3b', '#e0ac7e'][Math.floor(x * 7 + r) % 4];
+      c.beginPath(); c.arc(x, y0 - 18 * s - rise, 4.5 * s, 0, 7); c.fill();
+      if (wave > .5) { c.strokeStyle = shirt; c.lineWidth = 2.5 * s; c.beginPath(); c.moveTo(x - 4 * s, y0 - 13 * s - rise); c.lineTo(x - 8 * s, y0 - 26 * s - rise); c.moveTo(x + 4 * s, y0 - 13 * s - rise); c.lineTo(x + 8 * s, y0 - 26 * s - rise); c.stroke(); }
+    }
+  }
+  // organ notes drifting up
+  const notes = full ? 9 : 4;
+  for (let i = 0; i < notes; i++) {
+    const ph = ((reduced ? .4 : t * .25) + i / notes) % 1;
+    const nx = (full ? W * .1 : startX + 20) + (i * 97 % (full ? W * .8 : W - startX - 40)), ny = (full ? H * .55 : H) - ph * (full ? H * .45 : H);
+    c.globalAlpha = 1 - ph; c.fillStyle = '#ffd966'; c.font = `${full ? 20 : 13}px serif`; c.fillText(i % 2 ? '♪' : '♫', nx + Math.sin(ph * 6 + i) * 6, ny); c.globalAlpha = 1;
+  }
+}
+let rafOn = false;
+function startCanvases() {
+  const draw = ts => {
+    const cvs = document.querySelectorAll('canvas[data-stretch]');
+    cvs.forEach(cv => drawStretch(cv, ts / 1000));
+    if (cvs.length && !reduced) requestAnimationFrame(draw); else rafOn = false;
+  };
+  if (!rafOn) { rafOn = true; requestAnimationFrame(draw); }
+}
+
+// ---- events ----
+document.addEventListener('click', e => {
+  const t = e.target.closest('button, [data-close]');
+  if (e.target === $('sheet')) { openId = null; render(); return; }
+  if (!t) return;
+  if (t.dataset.v) { view = t.dataset.v; store.set('diamond-live.view', view); openId = null; render(); window.scrollTo(0, 0); return; }
+  if (t.dataset.g) { openId = t.dataset.g; tab = null; render(); return; }
+  if (t.hasAttribute('data-close')) { openId = null; render(); return; }
+  if (t.dataset.tab) { tab = t.dataset.tab; render(); return; }
+  if (t.dataset.lg) { stLeague = t.dataset.lg; render(); return; }
+  if (t.dataset.sm) { stMode = t.dataset.sm; render(); return; }
+  if (t.dataset.so) { scoringOnly = t.dataset.so === '1'; render(); return; }
+  if (t.dataset.j) { stop(); step = +t.dataset.j; render(); return; }
+});
+document.addEventListener('change', e => { if (e.target.id === 'favsel') { fav = e.target.value; store.set('diamond-live.fav', fav); const L = T_[fav]; stLeague = L.league; render(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && openId) { openId = null; render(); } });
+$('slider').addEventListener('input', e => { step = +e.target.value; render(); });
+$('back').addEventListener('click', () => { stop(); step = Math.max(0, step - 1); render(); });
+$('fwd').addEventListener('click', () => { stop(); step = Math.min(steps.length - 1, step + 1); render(); });
+function stop() { if (timer) { clearInterval(timer); timer = null; $('play').textContent = 'Play'; } }
+$('play').addEventListener('click', () => {
+  if (timer) return stop();
+  if (step >= steps.length - 1) step = 0;
+  $('play').textContent = 'Pause';
+  timer = setInterval(() => { if (step >= steps.length - 1) return stop(); step++; render(); }, 600);
+});
+
+// Jump points from the day's real timeline.
+const at = T => Math.max(0, steps.findIndex(s => s >= T));
+const stretchT = Math.min(...games.map(g => g.stretchMs).filter(Boolean));
+const liveCount = s => games.filter(g => stateAt(g, steps[s]).s === 'in').length;
+let busiest = 0; for (let s = 0; s < steps.length; s += 3) if (liveCount(s) > liveCount(busiest)) busiest = s;
+// The West Coast games: the first starts after the day's first stretch.
+const westStart = Math.min(...games.map(g => g.startMs).filter(x => x > stretchT));
+$('slider').max = steps.length - 1;
+$('jumps').innerHTML = [
+  ['Before first pitch', at(Math.min(...games.map(g => g.startMs)) - 10 * MIN)],
+  ['7th-inning stretch', at(stretchT + 20000)],
+  ['Most games live', busiest],
+  ['Late games', at(isFinite(westStart) ? westStart + 40 * MIN : steps.at(-1))],
+  ['All final', steps.length - 1],
+].map(([l, s]) => `<button type="button" data-j="${s}">${l}</button>`).join('');
+
+// Opens at the day's first seventh-inning stretch, with the other early games under way.
+if (!T_[fav]) fav = '21';
+stLeague = T_[fav].league;
+step = at(stretchT + 20000);
+render();
+</script>

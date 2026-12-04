@@ -1,0 +1,14 @@
+# For the single-container build (pblive/Dockerfile, built from the repo root).
+# The per-app builds use each app's own folder and aren't affected.
+**/node_modules
+**/dist
+**/*.zip
+**/.env
+**/.env.*
+**/*.local
+**/mockup
+**/release
+**/cache
+.git
+nfl/electron
+soccer/mls-feed-probe

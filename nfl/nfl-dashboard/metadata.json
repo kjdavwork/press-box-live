@@ -1,0 +1,5 @@
+{
+  "name": "Gridiron Live: NFL Gameday Dashboard",
+  "description": "A high-performance real-time NFL dashboard featuring live scores, possession tracking, down-and-distance, and detailed player statistics for all daily games.",
+  "requestFramePermissions": []
+}

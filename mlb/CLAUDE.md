@@ -1,0 +1,23 @@
+# CLAUDE.md — Diamond Live (MLB)
+
+Guidance for Claude Code in `mlb/` (repository `press-box-live`; the root `CLAUDE.md` has the repo-wide conventions). Private notes for one installation (server, deploys, status history) go in `CLAUDE.local.md`, which isn't in git.
+
+MLB scoreboard by day: live at-bat view with strike zone, line score, win probability, balls in play, play-by-play, box score, preview with odds, standings with wild card, My Team, a seventh-inning stretch animation. ESPN through the app's own nginx `/espn/` route. Open a past day with `#day-YYYYMMDD`.
+
+Code map (`mlb-dashboard/`): `App.tsx` (shell, day nav, `#day-YYYYMMDD`, polls, detail cache, groups), `components/GameCard.tsx`, `components/GameDetail.tsx` (Live/Summary, Play-by-play, Box score, Preview), `components/Charts.tsx` (`Logo`, `MiniDiamond`, `Field`, `StrikeZone`, `WinProbChart`, `SprayChart`, `LineScore`), `components/Stretch.tsx` (canvas), `components/SidePanels.tsx` (standings, My Team panel), `components/TeamView.tsx`, `services/espnService.ts`, `utils/baseball.ts` (`playState`, wild card, moneyline chances), `utils/date.ts`, `types.ts`. Styles in `index.css`.
+
+My Team keeps up to 5 favorites in the browser (`components/FavBar.tsx`, the same copy in each app): the first is the main team; Press Box Live reads the same storage key when the apps share its address.
+
+Commands, inside `mlb-dashboard/`: `npm install`, `npm run dev`, `npm run build`, `npx tsc --noEmit -p tsconfig.json`. Each folder builds on its own as a Docker context (`Dockerfile` + `nginx.conf`, serving on port 3000 in the container); the single-container install in `../pblive/` builds it too.
+
+## ESPN MLB API — verified 2026-11-11 (finished games only)
+
+Base `https://site.api.espn.com/apis/site/v2/sports/baseball/mlb`. No auth.
+
+- **Scoreboard** `?dates=YYYYMMDD` (no date = ESPN's current day, `day.date`, which stays on the previous day until about midday Eastern). Per competitor: `score`, `hits`, `errors`, `linescores[]` (runs per inning; the home team has 8 when it didn't bat in the 9th), `records` (total/home/road), `probables[0]` (athlete, statistics W/L/ERA), `team.color`/`alternateColor`/`logo`/`logoDark`. Competition: `status` (`type.name` STATUS_FINAL / STATUS_SCHEDULED seen; `featuredAthletes` winningPitcher/losingPitcher (+ save) with W/L/SV/ERA), `broadcasts[].names`, `venue`, `notes`. No `odds` on a finished game. **Not seen:** `situation` while live, and the live status names/wording.
+- **Summary** `/summary?event=<id>`: `plays[]` pitch by pitch — `type.type` (`start-inning`, `start-batterpitcher`, `ball`, `strike-looking`, `strike-swinging`, `foul-ball`, `single`/`double`/`triple`/`home-run` on the in-play pitch, `play-result` with the sentence, `end-batterpitcher`, `end-inning`), `period.type` Top/Bottom/Middle/End, `resultCount` (count after the pitch), `outs` (after the at-bat, repeated on all its entries), `participants` (pitcher, batter, onFirst/onSecond/onThird), `pitchType`, `pitchVelocity`, `pitchCoordinate` (called strikes within about x 86–149, y 148–196), `hitCoordinate` (home plate near 125, 200), `awayScore`/`homeScore`, `scoringPlay`, `wallclock` (substitution notes can be stamped earlier than the plays around them: use play order). Also `boxscore.players[].statistics` (`batting` labels `H-AB AB R H RBI HR BB K #P AVG OBP SLG`; `pitching` `IP H R ER BB K HR PC-ST ERA PC`), `rosters`, `winprobability` (by playId), `pickcenter` (DraftKings: details, overUnder, away/home moneyLine), `gameInfo` (venue, attendance), `header.competitions[0].competitors[]` linescores/hits/errors.
+- Hits counted from the play text matched the box score in 12 of 15 games (off by 1–2 in 3), so the app takes R/H/E from ESPN's fields.
+- **Standings** `https://site.api.espn.com/apis/v2/sports/baseball/mlb/standings?level=3` (note `apis/v2`; without `level=3` there are no divisions): AL/NL → divisions → entries with `wins`, `losses`, `winpercent`, `divisiongamesbehind`, `lasttengames`, `streak`, `home`, `road`, `pointdifferential`, `clincher` (`*` bye, `x` division, `y` wild card, `e` eliminated in the final 2026 table), `playoffseed`.
+- **Teams** `/teams` (30, with colors and logos: default, dark, scoreboard variants). **Team schedule** `/teams/<id>/schedule?season=YYYY&seasontype=2` (regular season; 3 = postseason; the default answers with the postseason, empty for a team that missed it).
+- **Headshots** `https://a.espncdn.com/i/headshots/mlb/players/full/<id>.png` (10 of 452 players had none on 09/20).
+- Real rain delays on 09/20/2026: ATH @ CLE started about 2 hours late, DET @ CHW nearly 4.
