@@ -31,6 +31,16 @@ const num = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
+/**
+ * A golfer's running total to par as ESPN shows it ("-5", "E"). During a
+ * round the leaderboard's `score` holds only completed rounds (seen
+ * 2026-12-04), so prefer `statistics` → `scoreToPar`, which is current.
+ */
+const golfToPar = (x: any): string => {
+  const stat = (x?.statistics || []).find((s: any) => s?.name === 'scoreToPar')?.displayValue;
+  return typeof stat === 'string' && /^(E|[+-]?\d+)$/.test(stat.trim()) ? stat.trim() : x?.score?.displayValue ?? '';
+};
+
 const side = (x: any): Side => {
   const t = x?.team || {};
   const rank = num(x?.curatedRank?.current);
@@ -113,7 +123,7 @@ export const fetchGolf = async (): Promise<GolfEvent | null> => {
       .map((x: any): GolfRow => {
         const s = x.status || {};
         const thru = s.type?.shortDetail === 'F' ? 'F' : typeof s.thru === 'number' && s.thru > 0 ? String(s.displayThru || s.thru) : s.teeTime ? new Date(s.teeTime).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : s.type?.shortDetail || '';
-        return { id: String(x.id), pos: s.position?.displayName || '', name: x.athlete?.shortName || x.athlete?.displayName || '', toPar: x.score?.displayValue ?? '', thru };
+        return { id: String(x.id), pos: s.position?.displayName || '', name: x.athlete?.shortName || x.athlete?.displayName || '', toPar: golfToPar(x), thru };
       });
     const onCourse = (comp.competitors || []).filter((x: any) => typeof x.status?.thru === 'number' && x.status.thru > 0 && x.status.thru < 18).length;
     return {

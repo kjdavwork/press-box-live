@@ -36,6 +36,17 @@ export const parseToPar = (s: unknown): number | null => {
   return /^[+-]?\d+$/.test(t) ? parseInt(t, 10) : null;
 };
 
+/**
+ * A player's running total to par. During a round the leaderboard's `score`
+ * holds only completed rounds (seen 2026-12-04, Hero World Challenge round 2:
+ * Cameron Young −2 + −3 through 9 showed "−2" while ranked T3), so read
+ * `statistics` → `scoreToPar`, which is current, and fall back to `score`.
+ */
+export const totalToPar = (x: any): number | null => {
+  const stat = (x?.statistics || []).find((s: any) => s?.name === 'scoreToPar');
+  return parseToPar(stat?.displayValue) ?? parseToPar(x?.score?.displayValue);
+};
+
 const headshotUrl = (id: string) =>
   `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${id}.png&w=176&h=128&scale=crop`;
 
@@ -120,7 +131,7 @@ const mapPlayer = (x: any, holes: ReturnType<typeof holesByPlayer>, currentRound
     amateur: !!a.amateur,
     sortOrder: typeof x.sortOrder === 'number' ? x.sortOrder : 999,
     position: out ? (state === PlayerState.CUT ? 'CUT' : state === PlayerState.WITHDRAWN ? 'WD' : 'DQ') : (posName && posName !== '-' ? posName : ''),
-    toPar: parseToPar(x.score?.displayValue),
+    toPar: totalToPar(x),
     strokes: typeof x.score?.value === 'number' && x.score.value > 0 ? x.score.value : null,
     thru: out ? 0 : thru,
     today: out || !cur || (thru === 0 && state === PlayerState.NOT_STARTED) ? null : cur.toPar,
@@ -330,7 +341,7 @@ export const fetchPastWinners = async (entries: ScheduleEntry[]): Promise<PastWi
       const comps: any[] = lb?.competitions?.[0]?.competitors || [];
       if (!comps.length) return null;
       const top = comps.reduce((a, b) => ((a.sortOrder ?? 999) <= (b.sortOrder ?? 999) ? a : b));
-      return { ...e, winner: lb.winner?.displayName || top.athlete?.displayName || '', toPar: parseToPar(top.score?.displayValue) };
+      return { ...e, winner: lb.winner?.displayName || top.athlete?.displayName || '', toPar: totalToPar(top) };
     } catch (error) {
       console.error(`Error fetching winner of ${e.name}:`, error);
       return null;
