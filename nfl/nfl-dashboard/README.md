@@ -1,31 +1,11 @@
 # Gridiron Live
 
-A single-page React/TypeScript NFL scoreboard dashboard — live scores, box scores,
-scoring plays, and sportsbook odds, self-hosted via Docker/nginx.
+The NFL app of [Press Box Live](../../README.md): live scores, field position, scoring plays, player stats, betting lines and standings.
 
-> **Disclaimer:** Gridiron Live is an independent, non-commercial fan project.
-> It is **not affiliated with, endorsed by, or sponsored by** the National
-> Football League (NFL), any NFL team, ESPN, or The Walt Disney Company. All
-> team names, logos, and other trademarks referenced or displayed by this
-> project are the property of their respective owners and are used solely for
-> identification purposes. All game data is pulled from ESPN's public site API
-> for personal, non-commercial use.
+- **Install:** it's included in Press Box Live's single container; see the [install guide](../../pblive/INSTALL.md).
+- **Using it:** the [user guide](../../USING.md).
+- **On its own:** this folder builds as its own Docker container (`Dockerfile` + `nginx.conf`). To develop, run `npm install`, then `npm run dev`.
 
-## Run Locally
+Gridiron Live isn't affiliated with the NFL, any NFL team or ESPN. Team names and logos belong to their owners; the data comes from ESPN's public website API.
 
-**Prerequisites:** Node.js
-
-1. Install dependencies:
-   `npm install`
-2. Run the app:
-   `npm run dev`
-
-See `BUILD_INSTRUCTIONS.md` for Docker deployment.
-
-## License
-
-Released under the [PolyForm Noncommercial License 1.0.0](../../LICENSE.md)
-(the repository's license since 2026-12-03; earlier versions said MIT) — see
-that file for the full text. The license covers this project's own source code only; it does not
-grant any rights to third-party trademarks, logos, or the underlying sports
-data (see disclaimer above).
+License: [PolyForm Noncommercial 1.0.0](../../LICENSE.md), covering this project's code only.

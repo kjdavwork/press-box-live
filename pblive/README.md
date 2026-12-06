@@ -17,19 +17,18 @@ Every scoreboard app in this repository in a single container: Press Box Live (t
 
 Step by step, with Docker Compose, updating and troubleshooting: **[INSTALL.md](INSTALL.md)**. The short version:
 
-Build the image from the repository root:
+```bash
+docker run -d --name press-box-live -p 8080:8080 --restart unless-stopped ghcr.io/kjdavwork/press-box-live
+```
+
+Then open `http://<your-server>:8080/`. The image is built for amd64 and arm64 by `.github/workflows/image.yml` on each release.
+
+To build it yourself instead, from the repository root:
 
 ```bash
 docker build -f pblive/Dockerfile -t press-box-live .
-```
-
-Start it (here on port 8080):
-
-```bash
 docker run -d --name press-box-live -p 8080:8080 --restart unless-stopped press-box-live
 ```
-
-Then open `http://<your-server>:8080/`.
 
 ### Settings
 

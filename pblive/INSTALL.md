@@ -1,18 +1,19 @@
 # Installing Press Box Live on your own server
 
-This guide sets up Press Box Live and all its scoreboards as **one Docker container** on a home server, a NAS or any always-on computer. It takes about 15 minutes, most of it waiting for the first build.
+This guide sets up Press Box Live and all its scoreboards as **one Docker container** on a home server, a NAS or any always-on computer. It takes about 5 minutes: you download a ready-made image, so there's nothing to build.
 
 When it's done you'll have, on one address:
 
 - `/`: **Press Box Live**, today's games across every sport, your teams first
 - `/nfl/` Gridiron Live, `/ncaaf/` NCAAF Live, `/nba/` Hardwood Live, `/nhl/` NHL Live, `/mlb/` Diamond Live, `/soccer/` Pitch Live, `/golf/` Fairway Live
 
+How to use the apps once they're running: [the user guide](../USING.md).
+
 ## 1. What you need
 
-- **A 64-bit computer that stays on**, running Linux, macOS or Windows, with **Docker** installed ([Docker's install guide](https://docs.docker.com/get-docker/)). An ordinary PC or mini PC is ideal. ARM computers such as a Raspberry Pi 4 or 5 should work too (every build tool it needs has an ARM version), but haven't been tested yet.
-- **About 3 GB of free disk space** while building. The finished image is under 200 MB, and the container uses about 50 MB of memory.
+- **A 64-bit computer that stays on**, running Linux, macOS or Windows, with **Docker** installed ([Docker's install guide](https://docs.docker.com/get-docker/)). An ordinary PC or mini PC is ideal. The image is also made for ARM computers (Raspberry Pi 4 or 5, many Synology NAS, Apple Silicon Macs), though it hasn't been tried on one yet.
+- **About 200 MB of disk space** for the image. The container uses about 50 MB of memory.
 - **Internet access from that computer** to ESPN's and the NHL's websites (see Troubleshooting if the server uses a VPN).
-- **Git**, to download the code (or you can download a zip from GitHub instead).
 
 Check Docker works by running this in a terminal on the server:
 
@@ -20,39 +21,22 @@ Check Docker works by running this in a terminal on the server:
 docker --version
 ```
 
-## 2. Download the code
+## 2. Start it
 
 ```bash
-git clone https://github.com/kjdavwork/press-box-live.git
-cd press-box-live
+docker run -d --name press-box-live -p 8080:8080 --restart unless-stopped ghcr.io/kjdavwork/press-box-live
 ```
 
-No Git? On the project's GitHub page, choose **Code → Download ZIP**, unzip it on the server, and open a terminal in the unzipped folder.
-
-## 3. Build the image
-
-From inside the `press-box-live` folder:
-
-```bash
-docker build -f pblive/Dockerfile -t press-box-live .
-```
-
-Don't miss the `.` at the end. The first build downloads the tools and builds every app, so it takes several minutes (longer on a Raspberry Pi). It ends with a line like `Successfully tagged press-box-live:latest` or `naming to docker.io/library/press-box-live`.
-
-## 4. Start it
-
-```bash
-docker run -d --name press-box-live -p 8080:8080 --restart unless-stopped press-box-live
-```
+Docker downloads the image the first time (a minute or two), then starts it.
 
 - `-p 8080:8080` makes it reachable on port 8080 of your server. To use another port, change the **first** number, for example `-p 3000:8080`.
 - `--restart unless-stopped` starts it again after a reboot.
 
 Open `http://<your-server>:8080/` in a browser, where `<your-server>` is the server's name or address on your network (for example `http://192.168.1.20:8080/`). On the server itself, `http://localhost:8080/` works.
 
-## 5. Options
+## 3. Options
 
-Add any of these to the `docker run` command, before the final `press-box-live`:
+Add any of these to the `docker run` command, before the image name at the end:
 
 | Option | What it does |
 |---|---|
@@ -65,20 +49,17 @@ To change options later, remove the container and start it again with the new on
 
 ```bash
 docker rm -f press-box-live
-docker run -d --name press-box-live -p 8080:8080 --restart unless-stopped -e SPORTS=nba,nhl press-box-live
+docker run -d --name press-box-live -p 8080:8080 --restart unless-stopped -e SPORTS=nba,nhl ghcr.io/kjdavwork/press-box-live
 ```
 
 ## Using Docker Compose instead
 
-If you manage your server with Docker Compose (or a tool that reads compose files, such as Portainer stacks or Synology Container Manager projects), save this as `docker-compose.yml` **inside the `press-box-live` folder**:
+If you manage your server with Docker Compose (or a tool that reads compose files, such as Portainer stacks, Synology Container Manager projects or CasaOS), use this as your `docker-compose.yml`:
 
 ```yaml
 services:
   press-box-live:
-    build:
-      context: .
-      dockerfile: pblive/Dockerfile
-    image: press-box-live
+    image: ghcr.io/kjdavwork/press-box-live
     container_name: press-box-live
     ports:
       - "8080:8080"
@@ -93,26 +74,25 @@ volumes:
   press-box-live-ai:
 ```
 
-Then build and start it with:
+Then start it with:
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
 ## Updating to a new version
 
-From the `press-box-live` folder:
-
 ```bash
-git pull
-docker build -f pblive/Dockerfile -t press-box-live .
+docker pull ghcr.io/kjdavwork/press-box-live
 docker rm -f press-box-live
-docker run -d --name press-box-live -p 8080:8080 --restart unless-stopped press-box-live
+docker run -d --name press-box-live -p 8080:8080 --restart unless-stopped ghcr.io/kjdavwork/press-box-live
 ```
 
-(With Compose: `git pull` then `docker compose up -d --build`.) Add your options to the `docker run` line again. Pages pick up the new version on their next load; no clearing the browser's cache needed.
+(With Compose: `docker compose pull` then `docker compose up -d`.) Add your options to the `docker run` line again. Pages pick up the new version on their next load; no clearing the browser's cache needed.
 
-To free the disk space older builds use: `docker image prune`.
+To free the disk space older versions use: `docker image prune`.
+
+New versions are listed on the project's GitHub page under **Releases**. `latest` is always the newest; to stay on one version, use its number instead, for example `ghcr.io/kjdavwork/press-box-live:1.0.0`.
 
 ## Your favourite teams
 
@@ -130,10 +110,8 @@ Behind a proxy or tunnel, every visitor arrives from the same address, so they s
 
 ## NAS and home-server platforms
 
-- **Synology (Container Manager), Portainer, CasaOS:** use the Docker Compose file above as a project or stack, pointing at the `press-box-live` folder so it can build.
-- **Unraid:** build the image once from the terminal (steps 2–3), then add a container with **Repository** `press-box-live`, port 8080, and any options as variables.
-
-A ready-made image, so these platforms can install it without building, is planned.
+- **Synology (Container Manager), Portainer, CasaOS:** create a project or stack from the Docker Compose file above.
+- **Unraid:** add a container with **Repository** `ghcr.io/kjdavwork/press-box-live`, port 8080 (container port 8080), and any options as variables.
 
 ## Troubleshooting
 
@@ -157,17 +135,38 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/espn/apis/site/v2
 
 **A sport's page says it "isn't turned on here":** it's left out by your `SPORTS` setting.
 
-**Build fails on `npm ci` or with a network error:** the server couldn't download packages; check its internet access and run the build again.
+**`docker run` can't download the image:** check the server's internet access, and that the image name is typed exactly as above.
 
 ## Removing it
 
 ```bash
 docker rm -f press-box-live
-docker rmi press-box-live
+docker rmi ghcr.io/kjdavwork/press-box-live
 docker volume rm press-box-live-ai    # only if you used the AI volume
 ```
 
-Then delete the `press-box-live` folder.
+## Building the image yourself
+
+If you'd rather build from the source code (to change something, or on a computer the ready-made image doesn't cover), you need **Git** and about 3 GB of free disk space while building.
+
+```bash
+git clone https://github.com/kjdavwork/press-box-live.git
+cd press-box-live
+docker build -f pblive/Dockerfile -t press-box-live .
+```
+
+Don't miss the `.` at the end. The build downloads the tools and builds every app, so it takes several minutes (longer on a Raspberry Pi). No Git? On the project's GitHub page, choose **Code → Download ZIP**, unzip it, and run the `docker build` line in the unzipped folder.
+
+Then use `press-box-live` instead of `ghcr.io/kjdavwork/press-box-live` in the commands above. In the Compose file, replace the `image:` line with:
+
+```yaml
+    build:
+      context: .
+      dockerfile: pblive/Dockerfile
+    image: press-box-live
+```
+
+and start it with `docker compose up -d --build` from the `press-box-live` folder. To update: `git pull`, then build and start it again the same way. If the build fails on `npm ci` or with a network error, the computer couldn't download packages; check its internet access and run the build again.
 
 ## Good to know
 

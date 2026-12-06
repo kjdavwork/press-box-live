@@ -13,28 +13,30 @@ Self-hosted live sports scoreboards for your own server: one app per sport, plus
 | **Pitch Live** | Soccer: MLS, Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Liga MX, NWSL | Events, stats, lineups, league tables, a penalty-kick halftime show |
 | **Fairway Live** | PGA Tour golf | Leaderboard, projected cut, scorecards, celebrations for aces and eagles, Ryder Cup and Presidents Cup match play |
 
-Every app follows your device's light or dark setting and works on a laptop, a phone or a TV. Pick up to 5 favorite teams in each app (they're kept in your browser); their games come first everywhere.
+Every app follows your device's light or dark setting and works on a laptop, a phone or a TV. Pick up to 5 favorite teams in each app (they're kept in your browser); their games come first everywhere. See the [user guide](USING.md).
 
 ## Quick start: one container
 
-You need Docker. From this folder:
+You need Docker. On your server:
 
 ```bash
-docker build -f pblive/Dockerfile -t press-box-live .
-docker run -d --name press-box-live -p 8080:8080 --restart unless-stopped press-box-live
+docker run -d --name press-box-live -p 8080:8080 --restart unless-stopped ghcr.io/kjdavwork/press-box-live
 ```
 
-Open `http://<your-server>:8080/`. Press Box Live is at `/`, and each app at `/nfl/`, `/ncaaf/`, `/nba/`, `/nhl/`, `/mlb/`, `/soccer/` and `/golf/`.
+Open `http://<your-server>:8080/`. Press Box Live is at `/`, and each app at `/nfl/`, `/ncaaf/`, `/nba/`, `/nhl/`, `/mlb/`, `/soccer/` and `/golf/`. The image runs on 64-bit PCs and servers (amd64) and ARM computers such as a Raspberry Pi (arm64).
 
 Options:
 
 - **Only some sports:** `-e SPORTS=nba,nhl` (names: `nfl ncaaf nba golf soccer mlb nhl`).
 - **NHL Live's AI pieces** (a daily team brief, matchup notes, playoff series previews): `-e GOOGLE_AI_API_KEY=<your key>`. Without a key NHL Live works fully and the AI parts are left out.
 
-**New to Docker or setting up a home server? Follow the step-by-step [install guide](pblive/INSTALL.md)** (Docker Compose, updating, NAS platforms, troubleshooting). How the container works: [`pblive/README.md`](pblive/README.md).
+**New to Docker or setting up a home server? Follow the step-by-step [install guide](pblive/INSTALL.md)** (Docker Compose, updating, NAS platforms, troubleshooting, building the image yourself). How the container works: [`pblive/README.md`](pblive/README.md).
+
+**How to use the apps:** the [user guide](USING.md) (favorite teams, the front page, game details, NHL Live on a TV).
 
 ## Other ways to run it
 
+- **Build the image yourself** from this repository: `docker build -f pblive/Dockerfile -t press-box-live .` (see the [install guide](pblive/INSTALL.md#building-the-image-yourself)).
 - **Separate containers:** each sport's folder (`nfl/nfl-dashboard`, `nba/nba-dashboard`, …) builds on its own with its own `Dockerfile` and `nginx.conf`, and Press Box Live (`hub/hub-dashboard`) can sit in front of them. NHL Live adds its API server (`nhl/nhl-dashboard/api`). `deploy/push.sh` is the author's script for deploying them to a server over SSH (copy `deploy/config.example` to `deploy/config.local` first).
 - **Developing:** inside an app's folder, `npm install` then `npm run dev`.
 
