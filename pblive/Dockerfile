@@ -72,6 +72,11 @@ COPY nhl/nhl-dashboard/api/package.json nhl/nhl-dashboard/api/package-lock.json 
 RUN npm ci --omit=dev
 
 FROM ${NODE}
+# Alpine's latest security fixes, and no package managers: the server never runs
+# npm, npx, corepack or yarn, and they carry their own vulnerable dependencies.
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules /opt/yarn* \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 ENV NODE_ENV=production PORT=8080
 WORKDIR /srv
 COPY --from=hub    /b/dist ./www/
