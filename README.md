@@ -15,6 +15,25 @@ Self-hosted live sports scoreboards for your own server: one app per sport, plus
 
 Every app follows your device's light or dark setting and works on a laptop, a phone or a TV. Pick up to 5 favorite teams in each app (they're kept in your browser); their games come first everywhere. See the [user guide](USING.md).
 
+![Press Box Live, the front page: My Teams, then every sport's games, live first](docs/screenshots/press-box-live.png)
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/nfl-game.png" alt="Gridiron Live: a game in the 4th quarter with the down and distance, the field-position bar and scoring plays"><br><b>Gridiron Live:</b> situation and field position</td>
+<td width="50%"><img src="docs/screenshots/nhl-game.png" alt="NHL Live: a game at the first intermission, with the intermission clock and a Zamboni resurfacing the ice"><br><b>NHL Live:</b> the intermission, Zamboni included</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/nba-game.png" alt="Hardwood Live: a live game with timeouts, fouls, a timeout notice, win probability and play-by-play"><br><b>Hardwood Live:</b> fouls, timeouts, play-by-play</td>
+<td><img src="docs/screenshots/mlb-game.png" alt="Diamond Live: a World Series game with the line score, win probability and balls in play"><br><b>Diamond Live:</b> win probability and balls in play</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/soccer-game.png" alt="Pitch Live: an MLS match with goals, cards and team stats"><br><b>Pitch Live:</b> match events and stats</td>
+<td><img src="docs/screenshots/golf.png" alt="Fairway Live: a tournament leaderboard with My Players pinned at the top"><br><b>Fairway Live:</b> leaderboard with My Players</td>
+</tr>
+</table>
+
+More in [`docs/screenshots`](docs/screenshots/), including phone and dark-mode views.
+
 ## Quick start: one container
 
 You need Docker. On your server:

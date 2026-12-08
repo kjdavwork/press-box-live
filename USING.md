@@ -20,6 +20,8 @@ Each app lets you pick **up to 5 teams** (golf: 5 players).
 2. Your teams appear as a row of logos. Tap one to see that team.
 3. The first team is your **main team** (marked ★): My Team opens on it. To change it, tap **Edit**, then ☆ next to another team. ✕ removes a team. Tap **Done** when finished.
 
+![My Team in Hardwood Live: two teams picked, + Add a team and Edit, the main team's record, last 10 games and what's coming up](docs/screenshots/nba-my-team.png)
+
 Your teams' games are highlighted and listed first. On the front page they're gathered under **My Teams**.
 
 Favorites are saved in the browser you picked them in. So each person, browser and device has their own, a phone and a laptop each need their teams picked, and clearing the browser's site data removes them.
@@ -33,11 +35,17 @@ Today's games across every sport, with games in progress first.
 - **The row of sport buttons** jumps to a sport's section. **Live now** shows only games in progress.
 - **Tap a game** to open it in its own app, straight into its details.
 
+<img src="docs/screenshots/press-box-live-phone-dark.png" alt="Press Box Live on a phone in dark mode" width="300">
+
 ## The apps
 
 **Gridiron Live (NFL):** the day's or the week's games. A live game shows the down and distance and the ball's place on the field. Details have scoring plays, player stats and, before kickoff, the betting line and projected winner. There's a halftime show and standings beside the games.
 
+<img src="docs/screenshots/nfl-game-phone.png" alt="Gridiron Live on a phone: a game's situation, field-position bar and scoring plays" width="300">
+
 **NCAAF Live (college football):** a week at a time, starting on the Top 25. The buttons above the games pick a conference or all of FBS. The CFP and AP rankings and the conference standings are beside the games.
+
+![NCAAF Live: a week's Top 25 games with the CFP rankings beside them](docs/screenshots/ncaaf.png)
 
 **Hardwood Live (NBA):** a live game shows team fouls, the bonus and timeouts left. A notice appears for timeouts, challenges, reviews and technical fouls. Details have play-by-play, the box score and win probability. There's a halftime show, and the standings mark the play-in places.
 
@@ -46,6 +54,8 @@ Today's games across every sport, with games in progress first.
 - **On a TV or with a keyboard:** the arrow keys move between games, **Enter** opens one and **Escape** goes back. Text and cards grow to suit big screens.
 - **My Team** has your team's standings and schedule. Near the end of the season and during the playoffs, a **Playoffs** tab shows the bracket and your team's series.
 - **AI write-ups** (a daily team brief, matchup notes, playoff previews) appear only if whoever runs the server has turned them on with a Google AI key.
+
+![NHL Live: today's games, your teams first, with the standings beside them](docs/screenshots/nhl.png)
 
 **Diamond Live (MLB):** a live game shows the at-bat: the count, each pitch's place in the strike zone, runners and outs. Details have balls in play, win probability and the box score. The standings include the wild card race.
 
