@@ -7,8 +7,8 @@
 # For each app: staging -> build folder (rsync --delete), then one scoped
 # `docker compose build --no-cache` and `up -d` for just those services
 # (the shared compose file runs other, unrelated services too). NHL follows
-# its own documented flow: src/ and dist/ into the test site, the Zamboni and
-# Stanley Cup images from public/ into dist/, restart; then the same into
+# its own documented flow: src/ and dist/ into the test site (the build carries
+# the Zamboni and Stanley Cup images), restart; then the same into
 # prod (skipped for nhl-test). Its api/server.js is never touched here.
 # Ends by checking each app's own port and every path through Press Box Live.
 set -euo pipefail
@@ -52,10 +52,8 @@ fi
 nhl_site() {   # $1 = site folder, $2 = container, $3 = compose folder
   sudo rsync -a --delete "$STAGING/nhltest/src/" "$1/src/"
   sudo rsync -a --delete "$STAGING/nhltest/dist/" "$1/dist/"
-  # Since 2026-12-03 the build carries these (public/ in the repo); copying the
-  # test site's own copies too changes nothing and keeps older setups working.
-  sudo cp "$NHL_TEST_DIR"/public/zamboni-*.png "$1/dist/" 2>/dev/null || true
-  sudo cp "$NHL_TEST_DIR"/public/stanleycup.png "$1/dist/" 2>/dev/null || true
+  # The Zamboni and Stanley Cup images come with the build (public/ in the repo).
+  # The site's own older copies are no longer copied over them (v1.15.2).
   sudo docker stop "$2" >/dev/null && sudo docker rm "$2" >/dev/null
   (cd "$3" && sudo docker compose up -d "$2")
 }
