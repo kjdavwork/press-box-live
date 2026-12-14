@@ -31,9 +31,9 @@ The frontend fetches all data via relative `/api/*` URLs. Nginx proxies those to
 ### NHL API Rate Limiting
 - NHL API (`api-web.nhle.com`) rate limits by source IP based on total request volume
 - Root cause of past errors: multiple browser windows × polling = rate limit triggered
-- Self-resolves after ~2.5 minutes idle
-- **Single browser window discipline required**
-- Adaptive polling (v1.13.0k) significantly reduces risk: 15s normal, 30s tab hidden, 30s→60s backoff on errors
+- Self-resolves after ~2.5 minutes idle; the block shows up as an HTML page instead of JSON
+- **Shared copies in `api/server.js` (v1.15.3):** every NHL request goes through `nhlGet`, which keeps each answer (live data 10 s, standings / team stats / schedules / bracket 5 min, players 24 h), shares one fetch between requests for the same thing at the same moment, and after an HTML answer stops asking the NHL for 60 s and serves its last good copies. So any number of open pages, phones and TVs cost about the same as one.
+- Adaptive polling (v1.13.0k) on top: 15s normal, 30s tab hidden, 30s→60s backoff on errors
 
 ### Polling Intervals
 | Context | Interval |

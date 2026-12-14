@@ -26,6 +26,8 @@ app.disable('x-powered-by'); // v1.13.0u: don't announce Express
 const PORT = 3000;
 
 // v1.13.0i: Retry helper — retries once after 1s if response is not valid JSON
+// v1.15.3: the log line carries the HTTP status, and an error whose last answer
+// was a web page is marked (err.page): that's how the NHL's rate limit answers.
 const fetchWithRetry = async (url, retries = 1, delay = 1000) => {
   for (let attempt = 0; attempt <= retries; attempt++) {
     const response = await fetch(url);
@@ -35,15 +37,71 @@ const fetchWithRetry = async (url, retries = 1, delay = 1000) => {
       return data;
     } catch (e) {
       if (attempt < retries) {
-        console.warn(`Non-JSON response from ${url} (attempt ${attempt + 1}), retrying in ${delay}ms...`);
+        console.warn(`Non-JSON response (${response.status}) from ${url} (attempt ${attempt + 1}), retrying in ${delay}ms...`);
         await new Promise(resolve => setTimeout(resolve, delay));
       } else {
-        console.error(`Non-JSON response from ${url} after ${retries + 1} attempts:`, text.substring(0, 100));
-        throw new Error(`Invalid JSON response from ${url}`);
+        console.error(`Non-JSON response (${response.status}) from ${url} after ${retries + 1} attempts:`, text.substring(0, 100));
+        const err = new Error(`Invalid JSON response from ${url}`);
+        err.page = /^\s*<(!doctype html|html)/i.test(text);
+        throw err;
       }
     }
   }
 };
+
+// v1.15.3: one shared copy of each NHL answer. The NHL's API rate-limits by
+// address, and every page, phone and TV reaches it from this server's one
+// address: each open game polls play-by-play and the box score every 15 s and
+// looks up its scorers' names on every poll. Now any number of open pages cost
+// the NHL one request per address per interval, requests for the same address
+// at the same moment share one fetch, and if the NHL answers with its
+// rate-limit page the server stops asking for PAUSE_MS and serves its last
+// good copies (a few seconds old) instead of an error.
+const NHL_BASE = 'https://api-web.nhle.com/v1/';
+const NHL_FRESH = [
+  [/^player\//, 24 * 60 * 60 * 1000],                                                // names and numbers
+  [/^(standings|club-stats|club-schedule-season|playoff-bracket)\//, 5 * 60 * 1000], // change between games
+];
+const NHL_FRESH_DEFAULT = 10 * 1000;     // live: score/now, schedule, play-by-play, boxscore
+const NHL_KEEP_MS = 30 * 60 * 1000;      // how long a copy is kept to serve during a pause
+const NHL_CACHE_MAX = 500;               // keys come from checked parameters only; this caps memory
+const NHL_PAUSE_MS = 60 * 1000;
+const nhlFreshFor = (p) => (NHL_FRESH.find(([re]) => re.test(p)) || [null, NHL_FRESH_DEFAULT])[1];
+const nhlCache = new Map();    // path -> { at, data }, oldest first
+const nhlInFlight = new Map(); // path -> Promise
+let nhlPausedUntil = 0;
+
+const nhlGet = async (p, fresh = nhlFreshFor(p)) => {
+  const hit = nhlCache.get(p);
+  if (hit && Date.now() - hit.at < fresh) return hit.data;
+  if (Date.now() < nhlPausedUntil) {
+    if (hit) return hit.data;
+    throw new Error(`NHL requests paused after a rate limit; no saved copy of ${p}`);
+  }
+  let pending = nhlInFlight.get(p);
+  if (!pending) {
+    pending = fetchWithRetry(NHL_BASE + p).finally(() => nhlInFlight.delete(p));
+    nhlInFlight.set(p, pending);
+  }
+  try {
+    const data = await pending;
+    nhlCache.delete(p);
+    nhlCache.set(p, { at: Date.now(), data });
+    if (nhlCache.size > NHL_CACHE_MAX) nhlCache.delete(nhlCache.keys().next().value);
+    return data;
+  } catch (err) {
+    if (err.page && Date.now() >= nhlPausedUntil) {
+      nhlPausedUntil = Date.now() + NHL_PAUSE_MS;
+      console.warn(`NHL API answered with a web page (likely its rate limit): no NHL requests for ${NHL_PAUSE_MS / 1000} s, serving saved copies`);
+    }
+    if (hit) return hit.data;
+    throw err;
+  }
+};
+setInterval(() => {
+  const now = Date.now();
+  for (const [p, e] of nhlCache) if (now - e.at > Math.max(NHL_KEEP_MS, nhlFreshFor(p))) nhlCache.delete(p);
+}, 5 * 60 * 1000).unref();
 
 // v1.13.0u: no CORS. The page always reaches this server through its own nginx
 // (same address: :8081, :8082, :3016/nhl/, or Vite's dev proxy), so other
@@ -168,7 +226,6 @@ setInterval(() => {
   for (const [key] of matchupCache.entries()) {
     if (!key.endsWith(today)) matchupCache.delete(key);
   }
-  nhlCache.clear();
   saveCacheToDisk();
 }, 24 * 60 * 60 * 1000);
 
@@ -234,7 +291,7 @@ Use the importance ratings provided. Be concise, specific, and actionable. Focus
 // Current scores endpoint
 app.get('/api/scores', async (req, res) => {
   try {
-    const data = await fetchWithRetry('https://api-web.nhle.com/v1/score/now');
+    const data = await nhlGet('score/now');
     res.json(data);
   } catch (error) {
     console.error('Error fetching NHL scores:', error);
@@ -246,7 +303,7 @@ app.get('/api/scores', async (req, res) => {
 app.get('/api/schedule/:date', async (req, res) => {
   try {
     const { date } = req.params;
-    const data = await fetchWithRetry(`https://api-web.nhle.com/v1/schedule/${date}`);
+    const data = await nhlGet(`schedule/${date}`);
     res.json(data);
   } catch (error) {
     console.error('Error fetching NHL schedule:', error);
@@ -258,7 +315,7 @@ app.get('/api/schedule/:date', async (req, res) => {
 app.get('/api/play-by-play/:gameId', async (req, res) => {
   try {
     const { gameId } = req.params;
-    const data = await fetchWithRetry(`https://api-web.nhle.com/v1/gamecenter/${gameId}/play-by-play`);
+    const data = await nhlGet(`gamecenter/${gameId}/play-by-play`);
     res.json(data);
   } catch (error) {
     console.error('Error fetching play-by-play data:', error);
@@ -290,7 +347,7 @@ app.get('/api/espn-scoreboard/:date', async (req, res) => {
 app.get('/api/player/:playerId', async (req, res) => {
   try {
     const { playerId } = req.params;
-    const data = await fetchWithRetry(`https://api-web.nhle.com/v1/player/${playerId}/landing`);
+    const data = await nhlGet(`player/${playerId}/landing`);
     res.json(data);
   } catch (error) {
     console.error('Error fetching player info:', error);
@@ -302,7 +359,7 @@ app.get('/api/player/:playerId', async (req, res) => {
 app.get('/api/boxscore/:gameId', async (req, res) => {
   try {
     const { gameId } = req.params;
-    const data = await fetchWithRetry(`https://api-web.nhle.com/v1/gamecenter/${gameId}/boxscore`);
+    const data = await nhlGet(`gamecenter/${gameId}/boxscore`);
     res.json(data);
   } catch (error) {
     console.error('Error fetching boxscore data:', error);
@@ -313,7 +370,7 @@ app.get('/api/boxscore/:gameId', async (req, res) => {
 // Team standings endpoint (for matchup data)
 app.get('/api/standings/now', async (req, res) => {
   try {
-    const data = await fetchWithRetry('https://api-web.nhle.com/v1/standings/now');
+    const data = await nhlGet('standings/now');
     res.json(data);
   } catch (error) {
     console.error('Error fetching standings:', error);
@@ -325,7 +382,7 @@ app.get('/api/standings/now', async (req, res) => {
 app.get('/api/club-stats/:teamAbbrev', async (req, res) => {
   try {
     const { teamAbbrev } = req.params;
-    const data = await fetchWithRetry(`https://api-web.nhle.com/v1/club-stats/${teamAbbrev}/now`);
+    const data = await nhlGet(`club-stats/${teamAbbrev}/now`);
     res.json(data);
   } catch (error) {
     console.error('Error fetching club stats:', error);
@@ -337,7 +394,7 @@ app.get('/api/club-stats/:teamAbbrev', async (req, res) => {
 app.get('/api/club-schedule-season/:team/now', async (req, res) => {
   try {
     const team = req.params.team;
-    const data = await fetchWithRetry(`https://api-web.nhle.com/v1/club-schedule-season/${team}/now`);
+    const data = await nhlGet(`club-schedule-season/${team}/now`);
     res.json(data);
   } catch (error) {
     console.error('Error fetching schedule:', error);
@@ -349,7 +406,7 @@ app.get('/api/club-schedule-season/:team/now', async (req, res) => {
 app.get('/api/playoff-bracket/:year', async (req, res) => {
   try {
     const { year } = req.params;
-    const data = await fetchWithRetry(`https://api-web.nhle.com/v1/playoff-bracket/${year}`);
+    const data = await nhlGet(`playoff-bracket/${year}`);
     res.json(data);
   } catch (error) {
     console.error('Error fetching playoff bracket:', error);
@@ -384,18 +441,8 @@ app.get('/api/ai-status', (req, res) => {
 // hour (AI_BRIEFS_PER_HOUR in api/.env, default 30) so the key's bill can't
 // run up.
 
-const nhl = (p) => fetchWithRetry(`https://api-web.nhle.com/v1/${p}`);
-
-// Short-lived copies, so a burst of AI requests costs one NHL call. Keys come
-// from checked team codes only, so this stays small.
-const nhlCache = new Map();
-const nhlCached = async (p, ms = 5 * 60 * 1000) => {
-  const hit = nhlCache.get(p);
-  if (hit && Date.now() - hit.at < ms) return hit.data;
-  const data = await nhl(p);
-  nhlCache.set(p, { at: Date.now(), data });
-  return data;
-};
+// The AI routes read the NHL through nhlGet too (standings, team stats and
+// schedules are kept 5 minutes), so a burst of AI requests costs one NHL call.
 
 const standingsRow = (standings, abbrev) =>
   standings?.standings?.find(t => t.teamAbbrev?.default === abbrev) || null;
@@ -403,7 +450,7 @@ const standingsRow = (standings, abbrev) =>
 /** The standings if `abbrev` is a current NHL team, otherwise null. */
 const standingsFor = async (...abbrevs) => {
   if (!abbrevs.every(a => typeof a === 'string' && PARAM_RULES.team.test(a))) return null;
-  const standings = await nhlCached('standings/now');
+  const standings = await nhlGet('standings/now');
   return abbrevs.every(a => standingsRow(standings, a)) ? standings : null;
 };
 
@@ -537,8 +584,8 @@ app.post('/api/ai-matchup', async (req, res) => {
     if (!aiBudgetLeft()) return overBudget(res);
 
     const [awayStats, homeStats] = await Promise.all([
-      nhlCached(`club-stats/${away}/now`).catch(() => null),
-      nhlCached(`club-stats/${home}/now`).catch(() => null),
+      nhlGet(`club-stats/${away}/now`).catch(() => null),
+      nhlGet(`club-stats/${home}/now`).catch(() => null),
     ]);
     const awayTeam = matchupSide(away, standings, awayStats);
     const homeTeam = matchupSide(home, standings, homeStats);
@@ -590,7 +637,7 @@ app.post('/api/ai-brief', async (req, res) => {
     }
     if (!aiBudgetLeft()) return overBudget(res);
 
-    const schedule = await nhlCached(`club-schedule-season/${team}/now`);
+    const schedule = await nhlGet(`club-schedule-season/${team}/now`);
     const brief = await generate(buildAiBriefPrompt(buildAiBriefPayload(team, standings, schedule)));
 
     setCachedAiBrief(team, brief);
@@ -639,7 +686,7 @@ app.post('/api/ai-series-brief', async (req, res) => {
     }
     if (!aiBudgetLeft()) return overBudget(res);
 
-    const schedule = await nhlCached(`club-schedule-season/${team}/now`);
+    const schedule = await nhlGet(`club-schedule-season/${team}/now`);
     const seasonSeriesStats = getSeasonSeriesStats(schedule, team, opponent);
     const teamRecord = recordText(standingsRow(standings, team));
     const opponentRecord = recordText(standingsRow(standings, opponent));
