@@ -6,12 +6,11 @@ NFL scoreboard: daily / weekly (Thursday–Wednesday NFL week) board, game detai
 
 My Team keeps up to 5 favorites in the browser (`FavBar` in `components/TeamView.tsx`; the other apps have the same pattern in `components/FavBar.tsx`): the first is the main team; Press Box Live reads the same storage key when the apps share its address.
 
-Commands, inside `nfl-dashboard/`: `npm install`, `npm run dev`, `npm run build`, `npx tsc --noEmit -p tsconfig.json`. Each folder builds on its own as a Docker context (`Dockerfile` + `nginx.conf`, serving on port 3000 in the container); the single-container install in `../pblive/` builds it too. `electron/` is an older desktop wrapper (Electron), built and tested once.
+Commands, inside `nfl-dashboard/`: `npm install`, `npm run dev`, `npm run build`, `npx tsc --noEmit -p tsconfig.json`. Each folder builds on its own as a Docker context (`Dockerfile` + `nginx.conf`, serving on port 3000 in the container); the single-container install in `../pblive/` builds it too.
 
 ## Repository layout
 
 - `nfl-dashboard/`: the app (source of truth now; no more "unzip the newest zip"). Each sport folder builds on its own as a Docker context.
-- `electron/`: **Gridiron Live Desktop**, an Electron wrapper built and tested once by the user (2026-08-30/31) and not touched since; kept so the work isn't lost. See "Desktop app" below.
 - `BACKLOG.md`: known gaps and planned work.
 - Deploy drops: when changes are ready, zip `nfl-dashboard/` (same top-level path, excluding `node_modules/`, `dist/`, `package-lock.json`) as a new `nfl-dashboard-docker-v<N>-<label>.zip` in this folder, with a matching `CHANGELOG_V<N>.md` inside the app; don't overwrite older zips. Zips aren't committed.
 

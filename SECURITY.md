@@ -25,5 +25,4 @@ Only the maintainer sees the report. This is a hobby project run by one person, 
 
 - ESPN's and the NHL's APIs and data: report those to them
 - Your own server, network, reverse proxy or firewall setup
-- `nfl/electron/`, the old desktop app, which isn't maintained
 - Reports that the server can be overloaded with a flood of requests (it has per-address request limits, but it's meant to run on a home network, not facing the open internet)
