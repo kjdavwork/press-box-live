@@ -217,5 +217,9 @@ export interface Board {
   tournament: Tournament;
   /** Other events ESPN lists for this week (opposite-field events), by id and name. */
   others: { id: string; name: string }[];
+  /** The season ESPN calls current. */
   schedule: ScheduleEntry[];
+  /** The seasons either side, fetched only when the event shown is near that end of its season; else empty. */
+  lastSeason: ScheduleEntry[];
+  nextSeason: ScheduleEntry[];
 }

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board, Celebration, Notice, PastWinner, Tournament } from './types';
-import { fetchBoard, fetchPastWinners } from './services/espnService';
+import { fetchBoard, fetchPastWinners, SCHEDULE_SPAN } from './services/espnService';
 import { celebrationsFrom, detectNotices, projectedCut, seedNotices } from './utils/golf';
 import { formatEventDate, formatTimeZone, formatWeekday } from './utils/date';
 import Leaderboard from './components/Leaderboard';
@@ -39,7 +39,6 @@ const FLASH_MS = 5000;
 const LIVE_POLL_MS = 60_000;
 const IDLE_POLL_MS = 5 * 60_000;
 const MAX_BACKOFF_MS = 5 * 60_000;
-const WINNERS_TO_SHOW = 3;
 const MAX_NOTICES = 120;
 
 type Pane = 'board' | 'feed' | 'course' | 'sched';
@@ -193,16 +192,22 @@ function App() {
 
   // Winners of the last few events, once per event shown.
   const shownId = tournament?.id;
+  const before = useMemo(() => {
+    if (!board || !shownId) return [];
+    const all = [...board.lastSeason, ...board.schedule];
+    const i = all.findIndex(s => s.id === shownId);
+    return (i >= 0 ? all.slice(0, i) : all.filter(s => Date.parse(s.end) < Date.now())).slice(-SCHEDULE_SPAN);
+  }, [board, shownId]);
+  // Changes with the event, or when last season's events arrive on a later refresh.
+  const beforeKey = before.map(s => s.id).join();
   useEffect(() => {
     if (!board || !shownId) return;
-    const i = board.schedule.findIndex(s => s.id === shownId);
-    const before = (i >= 0 ? board.schedule.slice(0, i) : board.schedule.filter(s => Date.parse(s.end) < Date.now())).slice(-WINNERS_TO_SHOW);
     let cancelled = false;
     setWinners([]);
     fetchPastWinners(before).then(w => { if (!cancelled) setWinners(w); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shownId, !!board]);
+  }, [shownId, !!board, beforeKey]);
 
   const toggleFavorite = (id: string) => setFavorites(prev => {
     if (!prev.includes(id) && prev.length >= MAX_PLAYERS) return prev;
@@ -340,7 +345,7 @@ function App() {
             {t.cup && <LedgerPanel cup={t.cup} />}
             {t.cup && <GlossaryPanel />}
             <CoursePanel tournament={t} />
-            {board && <SchedulePanel tournament={t} schedule={board.schedule} winners={winners} pastView={eventId != null} />}
+            {board && <SchedulePanel tournament={t} schedule={board.schedule} lastSeason={board.lastSeason} nextSeason={board.nextSeason} winners={winners} pastView={eventId != null} />}
           </aside>
         )}
       </main>

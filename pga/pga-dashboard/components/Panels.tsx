@@ -1,6 +1,7 @@
 import React from 'react';
 import { Notice, PastWinner, Player, ScheduleEntry, Tournament } from '../types';
 import { fmtToPar, holeKind, holeStats, ordinal, parMap } from '../utils/golf';
+import { SCHEDULE_SPAN } from '../services/espnService';
 import { formatShortDate, formatTime } from '../utils/date';
 
 /** Notices newer than this are marked and put a chip on the player's row. */
@@ -88,11 +89,13 @@ const EventLink: React.FC<{ id: string; children: React.ReactNode }> = ({ id, ch
  * Past events and this week's link to their leaderboards (`#event-<id>`);
  * events not yet started don't (their fields are empty). `pastView` = an
  * event other than ESPN's current one is open: offer the way back.
+ * "Coming up" runs on into next season at the end of a season.
  */
-export const SchedulePanel: React.FC<{ tournament: Tournament; schedule: ScheduleEntry[]; winners: PastWinner[]; pastView: boolean }> =
-  ({ tournament: t, schedule, winners, pastView }) => {
-  const i = schedule.findIndex(s => s.id === t.id);
-  const next = i >= 0 ? schedule.slice(i + 1, i + 4) : [];
+export const SchedulePanel: React.FC<{ tournament: Tournament; schedule: ScheduleEntry[]; lastSeason: ScheduleEntry[]; nextSeason: ScheduleEntry[]; winners: PastWinner[]; pastView: boolean }> =
+  ({ tournament: t, schedule, lastSeason, nextSeason, winners, pastView }) => {
+  const all = [...lastSeason, ...schedule, ...nextSeason];
+  const i = all.findIndex(s => s.id === t.id);
+  const next = i >= 0 ? all.slice(i + 1, i + 1 + SCHEDULE_SPAN) : [];
   const recent = [...winners].sort((a, b) => b.start.localeCompare(a.start));
   const now = Date.now();
   const started = schedule.filter(s => Date.parse(s.start) <= now).reverse(); // newest first

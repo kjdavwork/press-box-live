@@ -284,6 +284,50 @@ const mapTournament = (lb: any, sbEvent: any): Tournament => {
   };
 };
 
+const mapCalendar = (sb: any): ScheduleEntry[] => (sb.leagues?.[0]?.calendar || []).map((c: any) => ({
+  id: String(c.id), name: c.label || '', start: c.startDate || '', end: c.endDate || '',
+}));
+
+/** How many events the schedule panel lists each way: coming up, and recent winners. */
+export const SCHEDULE_SPAN = 3;
+
+// Another season's calendar (`?dates=<year>`, about 80 KB), kept so the
+// regular refresh doesn't ask for it every time. A failure isn't kept: the
+// next refresh tries again, and the board is shown without it.
+const SEASON_KEEP_MS = 6 * 60 * 60_000;
+const seasons = new Map<number, { at: number; entries: ScheduleEntry[] }>();
+const fetchSeason = async (year: number): Promise<ScheduleEntry[]> => {
+  const kept = seasons.get(year);
+  if (kept && Date.now() - kept.at < SEASON_KEEP_MS) return kept.entries;
+  try {
+    const sb = await get(`${SCOREBOARD_URL}?dates=${year}`);
+    // A season ESPN doesn't have yet could be answered with another one.
+    const entries = sb.leagues?.[0]?.season?.year === year ? mapCalendar(sb) : [];
+    seasons.set(year, { at: Date.now(), entries });
+    return entries;
+  } catch (error) {
+    console.error(`Error fetching the ${year} schedule:`, error);
+    return kept?.entries ?? [];
+  }
+};
+
+/**
+ * ESPN's calendar holds one season, and stays on the finished one for weeks
+ * after its last event. Near either end, the season next to it fills in
+ * "Coming up" and "Recent winners". An event that isn't in the calendar is
+ * taken to be from last season (a recent winner opened early in the year).
+ */
+const fetchNeighbors = async (sb: any, schedule: ScheduleEntry[], id: string) => {
+  const year = Number(sb.leagues?.[0]?.season?.year);
+  if (!year) return { lastSeason: [], nextSeason: [] };
+  const i = schedule.findIndex(s => s.id === id);
+  const [lastSeason, nextSeason] = await Promise.all([
+    i < SCHEDULE_SPAN ? fetchSeason(year - 1) : [],
+    i >= 0 && schedule.length - 1 - i < SCHEDULE_SPAN ? fetchSeason(year + 1) : [],
+  ]);
+  return { lastSeason, nextSeason };
+};
+
 /**
  * One event's full board: the scoreboard (hole by hole, calendar) and the
  * leaderboard (everything else). With no `eventId`, ESPN's current event;
@@ -299,6 +343,8 @@ export const fetchBoard = async (eventId?: string): Promise<Board | null> => {
     // The bigger field is this week's main event; a team event (its competitors are teams) comes first.
     const size = (e: any) => (e.competitions?.[0]?.competitors?.[0]?.type === 'team' ? 10_000 : e.competitions?.[0]?.competitors?.length || 0);
     let sbEvent = eventId ? events.find(e => String(e.id) === eventId) : [...events].sort((a, b) => size(b) - size(a))[0];
+    const schedule = mapCalendar(sb);
+    const neighbors = fetchNeighbors(sb, schedule, eventId ?? String(sbEvent.id)); // never rejects
     let lbData: any = null;
     if (eventId && !sbEvent) {
       // A finished event: look up its scoreboard by start day instead.
@@ -315,13 +361,11 @@ export const fetchBoard = async (eventId?: string): Promise<Board | null> => {
     if (!lbData) lbData = await get(`${LEADERBOARD_URL}&event=${sbEvent.id}`);
     const lb = lbData.events?.[0];
     if (!lb) return null;
-    const schedule: ScheduleEntry[] = (sb.leagues?.[0]?.calendar || []).map((c: any) => ({
-      id: String(c.id), name: c.label || '', start: c.startDate || '', end: c.endDate || '',
-    }));
     return {
       tournament: mapTournament(lb, sbEvent),
       others: events.filter(e => e !== sbEvent).map(e => ({ id: String(e.id), name: e.name || e.shortName || '' })),
       schedule,
+      ...await neighbors,
     };
   } catch (error) {
     console.error('Error fetching leaderboard:', error);
