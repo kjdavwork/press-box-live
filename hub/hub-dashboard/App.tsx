@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GolfEvent, NextDay, SportKey, Tile } from './types';
 import { fetchGolf, fetchNextDay, fetchSportDay } from './services/espnService';
 import { SPORT, SPORTS, hasAnyFavorite, isFavorite, readFavorites, sportOn } from './utils/links';
+import { HIDDEN_KEY, hiddenCount, isHidden, readHidden, saveHidden } from './utils/leagues';
 import { GameTile, GolfTile } from './components/GameTile';
+import { LeaguePicker } from './components/LeaguePicker';
 
 // Press Box Live: today across every sport, as a front door to each app
 // (approved mockup).
@@ -17,6 +19,8 @@ const LIVE_POLL_MS = 30_000;
 const IDLE_POLL_MS = 180_000;
 const MAX_BACKOFF_MS = 300_000;
 const NEXT_TTL_MS = 60 * 60_000;
+// After a change in the league picker, so several in a row make one refresh.
+const PICK_DELAY_MS = 400;
 const SHOW_FIRST = 12;
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -32,26 +36,53 @@ function App() {
   const [tiles, setTiles] = useState<Partial<Record<TeamSport, Tile[]>>>({});
   const [failed, setFailed] = useState<Partial<Record<TeamSport, boolean>>>({});
   const [next, setNext] = useState<Partial<Record<TeamSport, NextDay | null>>>({});
-  const [golf, setGolf] = useState<GolfEvent | null | undefined>(undefined);
+  const [golfEvent, setGolf] = useState<GolfEvent | null | undefined>(undefined);
   const [loaded, setLoaded] = useState(false);
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
   const [liveOnly, setLiveOnly] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [league, setLeague] = useState('All');
   const [favorites, setFavorites] = useState(readFavorites);
+  const [hidden, setHidden] = useState(readHidden);
+  const picker = useRef<HTMLDialogElement>(null);
   const nextFetched = useRef<Partial<Record<TeamSport, number>>>({});
+  const lastLoad = useRef(0);
+  const started = useRef(false);
 
-  /** Today's games for every sport; before 6 AM, also yesterday's games still going (late West Coast games). */
+  const applyHidden = useCallback((h: string[]) => {
+    setHidden(h);
+    // Soccer's next day with games depends on which of its leagues show: look it up again.
+    delete nextFetched.current.soccer;
+    setNext(prev => ({ ...prev, soccer: undefined }));
+  }, []);
+  const changeHidden = (h: string[]) => { saveHidden(h); applyHidden(h); };
+  // Leagues changed in another tab.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => { if (e.key === HIDDEN_KEY) applyHidden(readHidden()); };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [applyHidden]);
+
+  /**
+   * Today's games for every sport; before 6 AM, also yesterday's games still going (late West Coast games).
+   * V9: a hidden league isn't requested, unless the user has a team in that sport (My Teams still shows its games).
+   */
   const load = useCallback(async (): Promise<{ ok: boolean; live: boolean }> => {
+    const id = ++lastLoad.current;
+    const favs = readFavorites();
+    const wanted = teamSports().filter(s => !hidden.includes(s) || favs[s].length > 0);
+    const skip = favs.soccer.length ? [] : hidden;
     const now = new Date();
     const today = dayKey(now);
     const yesterday = now.getHours() < 6 ? dayKey(new Date(now.getTime() - 86_400_000)) : null;
-    const results = await Promise.all(teamSports().map(async s => {
-      const [t, y] = await Promise.all([fetchSportDay(s, today), yesterday ? fetchSportDay(s, yesterday) : Promise.resolve([])]);
+    const results = await Promise.all(wanted.map(async s => {
+      const [t, y] = await Promise.all([fetchSportDay(s, today, skip), yesterday ? fetchSportDay(s, yesterday, skip) : Promise.resolve([])]);
       const late = (y || []).filter(g => g.state === 'in' && !(t || []).some(x => x.id === g.id));
       return [s, t === null ? null : [...late, ...t]] as const;
     }));
-    const g = sportOn('golf') ? await fetchGolf() : null;
+    const g = sportOn('golf') && !hidden.includes('golf') ? await fetchGolf() : null;
+    // A newer load has started (the leagues changed): its answer is the one to show.
+    if (id !== lastLoad.current) return { ok: true, live: false };
     setTiles(prev => {
       const out = { ...prev };
       // A failed fetch keeps what's on screen (Gridiron Live V28's rule).
@@ -64,15 +95,15 @@ function App() {
     setLastUpdate(new Date());
     // A sport with no games today: when's the next one (looked up once an hour).
     for (const [s, list] of results) {
-      if (list && !list.length && Date.now() - (nextFetched.current[s] || 0) > NEXT_TTL_MS) {
-        nextFetched.current[s] = Date.now();
-        fetchNextDay(s, today).then(n => setNext(prev => ({ ...prev, [s]: n })));
+      if (list && !hidden.includes(s) && list.every(t => isHidden(t, hidden)) && Date.now() - (nextFetched.current[s] || 0) > NEXT_TTL_MS) {
+        const at = nextFetched.current[s] = Date.now();
+        fetchNextDay(s, today, hidden).then(n => { if (nextFetched.current[s] === at) setNext(prev => ({ ...prev, [s]: n })); });
       }
     }
-    const ok = results.some(([, list]) => list !== null);
-    const live = results.some(([, list]) => (list || []).some(x => x.state === 'in')) || g?.state === 'in';
+    const ok = !results.length || results.some(([, list]) => list !== null);
+    const live = results.some(([, list]) => (list || []).some(x => x.state === 'in' && (!isHidden(x, hidden) || isFavorite(x, favs)))) || g?.state === 'in';
     return { ok, live };
-  }, []);
+  }, [hidden]);
 
   useEffect(() => {
     let cancelled = false, failures = 0, live = false;
@@ -92,7 +123,8 @@ function App() {
         plan(delay());
       }, ms);
     };
-    load().then(r => { live = r.live; failures = r.ok ? 0 : 1; plan(delay()); });
+    plan(started.current ? PICK_DELAY_MS : 0);
+    started.current = true;
     // Coming back to the tab (perhaps after picking a team in an app): fresh scores and favorites.
     const onVisible = () => { if (!document.hidden) { setFavorites(readFavorites()); plan(2000); } };
     document.addEventListener('visibilitychange', onVisible);
@@ -101,16 +133,21 @@ function App() {
   }, [load]);
 
   const sections = useMemo(() => teamSports().map(s => {
-    const list = [...(tiles[s] || [])].sort((a, b) => order(a) - order(b) || Date.parse(a.start) - Date.parse(b.start) || ((b.away.rank || b.home.rank ? 1 : 0) - (a.away.rank || a.home.rank ? 1 : 0)));
-    return { s, list, live: list.filter(t => t.state === 'in').length, pre: list.filter(t => t.state === 'pre').length, post: list.filter(t => t.state === 'post').length };
-  }), [tiles]);
+    const all = [...(tiles[s] || [])].sort((a, b) => order(a) - order(b) || Date.parse(a.start) - Date.parse(b.start) || ((b.away.rank || b.home.rank ? 1 : 0) - (a.away.rank || a.home.rank ? 1 : 0)));
+    const list = all.filter(t => !isHidden(t, hidden));
+    return { s, all, list, live: list.filter(t => t.state === 'in').length, pre: list.filter(t => t.state === 'pre').length, post: list.filter(t => t.state === 'post').length };
+  }), [tiles, hidden]);
+  const golf = hidden.includes('golf') ? null : golfEvent;
   const golfLive = golf?.state === 'in';
-  const sorted = [...sections].sort((a, b) => (b.list.length > 0 ? 1 : 0) - (a.list.length > 0 ? 1 : 0) || b.live - a.live || (a.list[0] ? Date.parse(a.list[0].start) : 0) - (b.list[0] ? Date.parse(b.list[0].start) : 0));
-  const total = sections.reduce((t, x) => ({ live: t.live + x.live, pre: t.pre + x.pre, post: t.post + x.post }), { live: 0, pre: 0, post: 0 });
-  const mine = sections.flatMap(x => x.list.filter(t => isFavorite(t, favorites)));
+  const sorted = sections.filter(x => !hidden.includes(x.s)).sort((a, b) => (b.list.length > 0 ? 1 : 0) - (a.list.length > 0 ? 1 : 0) || b.live - a.live || (a.list[0] ? Date.parse(a.list[0].start) : 0) - (b.list[0] ? Date.parse(b.list[0].start) : 0));
+  // My Teams and the counts at the top include a favorite's game in a hidden league.
+  const mine = sections.flatMap(x => x.all.filter(t => isFavorite(t, favorites)));
+  const total = { live: 0, pre: 0, post: 0 };
+  for (const t of [...sections.flatMap(x => x.list), ...mine.filter(t => isHidden(t, hidden))]) total[t.state === 'in' ? 'live' : t.state]++;
   // A game shown in My Teams isn't repeated in its sport's section below.
   const mineKeys = new Set(mine.map(t => `${t.sport}-${t.id}`));
   const hasFavorites = hasAnyFavorite(favorites);
+  const hiddenLeagues = hiddenCount(hidden);
   const now = new Date();
 
   const golfSection = golf ? (
@@ -133,7 +170,7 @@ function App() {
         <section className={`sec s-${x.s}`} id={`sec-${x.s}`} key={x.s}>
           <div className="quiet">
             <b>{info.sport}</b>
-            <span className="muted">{failed[x.s] ? 'Couldn’t reach ESPN' : 'No games today'}{n ? ` · next: ${fmtShort(new Date(n.first))}, ${n.count} game${n.count === 1 ? '' : 's'} from ${TIME.format(new Date(n.first))}` : n === null ? ' · none in the next week' : ''}</span>
+            <span className="muted">{failed[x.s] ? 'Couldn’t reach ESPN' : tiles[x.s] ? 'No games today' : 'Loading today’s games…'}{n ? ` · next: ${fmtShort(new Date(n.first))}, ${n.count} game${n.count === 1 ? '' : 's'} from ${TIME.format(new Date(n.first))}` : n === null ? ' · none in the next week' : ''}</span>
             <a href={info.path}>{info.app} ▶</a>
           </div>
         </section>,
@@ -184,6 +221,9 @@ function App() {
     );
   }
   if (!golfPlaced && golfSection && (!liveOnly || golfLive)) body.push(golfSection);
+  if (SPORTS.every(s => hidden.includes(s.key))) {
+    body.push(<div className="none" key="none"><span className="muted">Every league is hidden.</span><button type="button" className="more" onClick={() => picker.current?.showModal()}>Choose leagues</button></div>);
+  }
 
   return (
     <>
@@ -194,14 +234,18 @@ function App() {
         </div>
       </header>
       <nav className="chips" aria-label="Sports">
-        <div className="wrap chip-row">
-          <button type="button" aria-pressed={liveOnly} onClick={() => setLiveOnly(v => !v)}>Live now</button>
-          {sorted.map(x => (
-            <a key={x.s} className={`s-${x.s}`} href={`#sec-${x.s}`}>{SPORT[x.s].sport} <span className={`n${x.live ? ' lv' : ''}`}>{x.live ? `${x.live} live` : x.list.length || '–'}</span></a>
-          ))}
-          {golf && <a className="s-golf" href="#sec-golf">Golf <span className={`n${golfLive ? ' lv' : ''}`}>{golfLive ? 'live' : ''}</span></a>}
+        <div className="wrap chip-bar">
+          <div className="chip-row">
+            <button type="button" aria-pressed={liveOnly} onClick={() => setLiveOnly(v => !v)}>Live now</button>
+            {sorted.map(x => (
+              <a key={x.s} className={`s-${x.s}`} href={`#sec-${x.s}`}>{SPORT[x.s].sport} <span className={`n${x.live ? ' lv' : ''}`}>{x.live ? `${x.live} live` : x.list.length || '–'}</span></a>
+            ))}
+            {golf && <a className="s-golf" href="#sec-golf">Golf <span className={`n${golfLive ? ' lv' : ''}`}>{golfLive ? 'live' : ''}</span></a>}
+          </div>
+          <button type="button" className="pick" aria-haspopup="dialog" onClick={() => picker.current?.showModal()}>Leagues{hiddenLeagues > 0 && <> <span className="n">{hiddenLeagues} hidden</span></>}</button>
         </div>
       </nav>
+      <LeaguePicker dialog={picker} hidden={hidden} onChange={changeHidden} />
       <main className="wrap">
         {!loaded ? <div className="loading">Loading today’s games…</div> : (
           <>

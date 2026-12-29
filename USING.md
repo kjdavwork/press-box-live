@@ -33,6 +33,7 @@ Today's games across every sport, with games in progress first.
 - **My Teams** at the top lists today's games for the teams you picked in each app.
 - **One section per sport** follows, each with a link to its app. A sport with no games today takes a single line saying when its next games are.
 - **The row of sport buttons** jumps to a sport's section. **Live now** shows only games in progress.
+- **Leagues**, at the right end of that row, hides the leagues you don't follow: uncheck a sport, or just some of the soccer leagues. Games for teams you've picked still show in My Teams. Like favorites, this is saved in the browser you're using.
 - **Tap a game** to open it in its own app, straight into its details.
 
 <img src="docs/screenshots/press-box-live-phone-dark.png" alt="Press Box Live on a phone in dark mode" width="300">

@@ -76,9 +76,9 @@ const mapEvent = (sport: SportKey, feed: Feed, e: any): Tile | null => {
   };
 };
 
-/** One sport's games on a day (YYYYMMDD). null if every request failed. */
-export const fetchSportDay = async (sport: Exclude<SportKey, 'golf'>, day: string): Promise<Tile[] | null> => {
-  const results = await Promise.all(FEEDS[sport].map(async f => {
+/** One sport's games on a day (YYYYMMDD), leaving out the soccer leagues in `skip` (ESPN slugs). null if every request failed. */
+export const fetchSportDay = async (sport: Exclude<SportKey, 'golf'>, day: string, skip: string[] = []): Promise<Tile[] | null> => {
+  const results = await Promise.all(FEEDS[sport].filter(f => !f.slug || !skip.includes(f.slug)).map(async f => {
     try {
       const d = await get(`${ESPN}/${f.path}/scoreboard?dates=${day}${f.query ? `&${f.query}` : ''}`);
       return (d.events || []).map((e: any) => mapEvent(sport, f, e)).filter(Boolean) as Tile[];
@@ -98,10 +98,10 @@ const addDays = (day: string, n: number) => {
 };
 
 /** The next day with games, up to a week out (for a sport with none today). */
-export const fetchNextDay = async (sport: Exclude<SportKey, 'golf'>, today: string): Promise<NextDay | null> => {
+export const fetchNextDay = async (sport: Exclude<SportKey, 'golf'>, today: string, skip: string[] = []): Promise<NextDay | null> => {
   for (let i = 1; i <= 7; i++) {
     const day = addDays(today, i);
-    const games = await fetchSportDay(sport, day);
+    const games = await fetchSportDay(sport, day, skip);
     if (games && games.length) return { day, count: games.length, first: games.map(g => g.start).sort()[0] };
   }
   return null;
