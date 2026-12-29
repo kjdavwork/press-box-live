@@ -2,10 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board, Celebration, Notice, PastWinner, Tournament } from './types';
 import { fetchBoard, fetchPastWinners, SCHEDULE_SPAN } from './services/espnService';
 import { celebrationsFrom, detectNotices, projectedCut, seedNotices } from './utils/golf';
-import { formatEventDate, formatTimeZone, formatWeekday } from './utils/date';
+import { formatDateRange, formatEventDate, formatTimeZone, formatWeekday } from './utils/date';
 import Leaderboard from './components/Leaderboard';
 import Scorecard from './components/Scorecard';
-import { CoursePanel, FeedPanel, PlayoffBanner, RECENT_MS, SchedulePanel } from './components/Panels';
+import { CoursePanel, FeedPanel, nextEvent, PlayoffBanner, RECENT_MS, SchedulePanel } from './components/Panels';
 import { AceCard, EagleBanner } from './components/Celebrations';
 import { CupMatches, CupScoreCard, GlossaryPanel, LedgerPanel } from './components/CupView';
 import { currentSession, detectCupNotices, fmtPts, seedCupNotices, teamName, toWin } from './utils/cup';
@@ -245,6 +245,8 @@ function App() {
   };
 
   const t = tournament;
+  // Above a finished leaderboard: what's on next.
+  const upNext = board && t?.state === 'post' && eventId == null ? nextEvent(t, board.schedule, board.nextSeason, now) : null;
   return (
     <>
       {UNDER_PRESS_BOX && <div className="pbl-bar"><a href="../">◀ Press Box Live</a></div>}
@@ -304,6 +306,9 @@ function App() {
               <span>{t.state === 'post' ? 'A past event, opened from the schedule.' : 'Opened from the schedule.'}</span>
               <a href="#">Back to this week</a>
             </div>
+          )}
+          {upNext && (
+            <div className="past-note"><span>Next: <b>{upNext.name}</b>, {formatDateRange(upNext.start, upNext.end, true)}</span></div>
           )}
           {t?.cup && <CupScoreCard tournament={t} cup={t.cup} />}
           {t?.cup && (

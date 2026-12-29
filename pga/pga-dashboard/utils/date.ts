@@ -26,3 +26,6 @@ export const formatShortDate = (iso: string): string => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '' : `${pad(d.getUTCMonth() + 1)}/${pad(d.getUTCDate())}`;
 };
+/** "01/21–01/24", or "01/21–01/24/2027" with the year. */
+export const formatDateRange = (start: string, end: string, year: boolean): string =>
+  `${formatShortDate(start)}–${year ? formatEventDate(end) : formatShortDate(end)}`;

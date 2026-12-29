@@ -2,7 +2,7 @@ import React from 'react';
 import { Notice, PastWinner, Player, ScheduleEntry, Tournament } from '../types';
 import { fmtToPar, holeKind, holeStats, ordinal, parMap } from '../utils/golf';
 import { SCHEDULE_SPAN } from '../services/espnService';
-import { formatShortDate, formatTime } from '../utils/date';
+import { formatDateRange, formatShortDate, formatTime } from '../utils/date';
 
 /** Notices newer than this are marked and put a chip on the player's row. */
 export const RECENT_MS = 20 * 60_000;
@@ -81,6 +81,18 @@ export const CoursePanel: React.FC<{ tournament: Tournament }> = ({ tournament: 
   );
 };
 
+const DAY_MS = 24 * 60 * 60_000;
+// ESPN can stay on a finished event for weeks between seasons. `end` is the
+// start of the last day, so this is the Wednesday after a Sunday finish.
+const LAST_EVENT_AFTER_MS = 3 * DAY_MS;
+
+/** The first event after `t` that isn't over yet, for the line above a finished leaderboard. */
+export const nextEvent = (t: Tournament, schedule: ScheduleEntry[], nextSeason: ScheduleEntry[], now: number): ScheduleEntry | null => {
+  const all = [...schedule, ...nextSeason];
+  const i = all.findIndex(s => s.id === t.id);
+  return i < 0 ? null : all.slice(i + 1).find(s => Date.parse(s.end) + DAY_MS > now) ?? null;
+};
+
 /** Opens an event through the address (`#event-<id>`); App listens for the change. */
 const EventLink: React.FC<{ id: string; children: React.ReactNode }> = ({ id, children }) =>
   <a className="ev-link" href={`#event-${id}`}>{children}</a>;
@@ -89,7 +101,8 @@ const EventLink: React.FC<{ id: string; children: React.ReactNode }> = ({ id, ch
  * Past events and this week's link to their leaderboards (`#event-<id>`);
  * events not yet started don't (their fields are empty). `pastView` = an
  * event other than ESPN's current one is open: offer the way back.
- * "Coming up" runs on into next season at the end of a season.
+ * "Coming up" runs on into next season at the end of a season, with the year
+ * on dates that aren't in this one.
  */
 export const SchedulePanel: React.FC<{ tournament: Tournament; schedule: ScheduleEntry[]; lastSeason: ScheduleEntry[]; nextSeason: ScheduleEntry[]; winners: PastWinner[]; pastView: boolean }> =
   ({ tournament: t, schedule, lastSeason, nextSeason, winners, pastView }) => {
@@ -98,16 +111,18 @@ export const SchedulePanel: React.FC<{ tournament: Tournament; schedule: Schedul
   const next = i >= 0 ? all.slice(i + 1, i + 1 + SCHEDULE_SPAN) : [];
   const recent = [...winners].sort((a, b) => b.start.localeCompare(a.start));
   const now = Date.now();
+  const thisYear = new Date(now).getFullYear();
+  const over = t.state === 'post' && now > Date.parse(t.end) + LAST_EVENT_AFTER_MS;
   const started = schedule.filter(s => Date.parse(s.start) <= now).reverse(); // newest first
   return (
     <section className="panel" data-pane-id="sched">
       <div className="panel-h"><h3>Schedule</h3>{pastView && <a className="ev-back" href="#">Back to this week</a>}</div>
       <div className="sched">
-        <h4>{pastView ? 'Showing' : 'This week'}</h4>
+        <h4>{pastView ? 'Showing' : over ? 'Last event' : 'This week'}</h4>
         <ul><li className="now"><span>{t.name}</span><span className="d">{formatShortDate(t.start)}–{formatShortDate(t.end)}</span></li></ul>
         {next.length > 0 && <>
           <h4>Coming up</h4>
-          <ul>{next.map(s => <li key={s.id}><span>{s.name}</span><span className="d">{formatShortDate(s.start)}–{formatShortDate(s.end)}</span></li>)}</ul>
+          <ul>{next.map(s => <li key={s.id}><span>{s.name}</span><span className="d">{formatDateRange(s.start, s.end, new Date(s.start).getUTCFullYear() !== thisYear)}</span></li>)}</ul>
         </>}
         <h4>Recent winners</h4>
         <ul>
